@@ -9,7 +9,7 @@
 ![FFmpeg](https://img.shields.io/badge/FFmpeg-libav*%20%26%20H.264-0d9488?style=flat-square&logo=ffmpeg&logoColor=white)
 ![OpenCV](https://img.shields.io/badge/OpenCV-5.x-d97706?style=flat-square&logo=opencv&logoColor=white)
 ![YOLO11n](https://img.shields.io/badge/Ultralytics-YOLO11n-dc2626?style=flat-square)
-![Dataset](https://img.shields.io/badge/Veri%20Seti-25%20Kamera%20%E2%80%A2%20321%20Video-0f172a?style=flat-square)
+[![Dataset](https://img.shields.io/badge/Veri%20Seti-25%20Kamera%20%E2%80%A2%20321%20Video%20(Google%20Drive)-0f172a?style=flat-square&logo=googledrive&logoColor=white)](https://drive.google.com/drive/folders/1YA7qC44yJsDiH9MoMpWCzxBZO8Nu7PvZ?usp=share_link)
 
 </div>
 
@@ -44,6 +44,12 @@ Tüm ham videolar, hazırlanan/manipüle edilen kayıtlar, Faz 3 özellik CSV'le
 ---
 
 ## 4. Kurulum
+
+### Veri Seti İndirme (Google Drive)
+
+Büyük video dosyaları nedeniyle `Dataset/` klasörü Git deposuna dahil edilmemiştir. Tüm veri setine (ham kayıtlar, hazırlanan/manipüle edilen videolar ve özellik CSV'leri) aşağıdaki bağlantıdan ulaşabilir ve indirip proje kök dizinindeki **`Dataset/`** klasörüne yerleştirebilirsin:
+
+> **Veri Seti (Google Drive):** [CCTV Video Forensics Dataset (25 Kamera • 321 Video)](https://drive.google.com/drive/folders/1YA7qC44yJsDiH9MoMpWCzxBZO8Nu7PvZ?usp=share_link)
 
 ### Sistem Bağımlılıkları (macOS / Homebrew)
 
