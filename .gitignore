@@ -1,0 +1,21 @@
+# Python virtual environments & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# C++ CMake build artifacts & compiled binaries
+**/build/
+**/bin/
+*.o
+*.a
+*.out
+
+# macOS / IDE
+.DS_Store
+.vscode/
+.idea/
+
+# Local dataset videos & generated outputs (pure code + docs only in Git)
+Dataset/

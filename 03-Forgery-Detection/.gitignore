@@ -1,0 +1,13 @@
+# Build artifacts
+build/
+bin/
+
+# Generated experiment data & logs
+results/*.csv
+results/*.txt
+
+# OS / IDE files
+.DS_Store
+.vscode/
+.idea/
+*.swp

@@ -1,0 +1,11 @@
+# CCTV Video Forensics Project — Unified Python Dependencies
+# System requirement: FFmpeg & FFprobe (e.g., `brew install ffmpeg`)
+
+# Core image / video processing & visualization (Phases 1, 2, 3)
+opencv-python>=4.9.0
+numpy>=1.26.0
+matplotlib>=3.8.0
+tqdm>=4.66.0
+
+# Phase 1: Pretrained object occupancy detection (YOLO11n)
+ultralytics>=8.3.0
