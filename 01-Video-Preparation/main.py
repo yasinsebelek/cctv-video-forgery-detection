@@ -46,22 +46,22 @@ def _parse_crop_arg(raw_value: Optional[str]) -> Tuple[bool, Optional[Tuple[int,
         return False, None
     parts = [p.strip() for p in raw_value.split(",")]
     if len(parts) != 4:
-        raise argparse.ArgumentTypeError("--crop değeri 'none' veya 4 tamsayı olmalıdır: x,y,genislik,yukseklik")
+        raise argparse.ArgumentTypeError("--crop value must be 'none' or 4 integers: x,y,width,height")
     try:
         x, y, w, h = (int(p) for p in parts)
     except ValueError as exc:
-        raise argparse.ArgumentTypeError("--crop koordinatları tamsayı olmalıdır") from exc
+        raise argparse.ArgumentTypeError("--crop coordinates must be integers") from exc
     return True, (x, y, w, h)
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Faz 1: CCTV Video Hazırlama Pipeline",
+        description="Phase 1: CCTV Video Preparation Pipeline",
         epilog=(
-            "Örnekler:\n"
-            "  python 01-Video-Preparation/main.py                        # Tüm videoları hazırla (bitmişleri atlar)\n"
-            "  python 01-Video-Preparation/main.py video-1.mp4            # Sadece seçili video(ları) hazırla\n"
-            "  python 01-Video-Preparation/main.py video-1.mp4 --force    # Zorla yeniden işle\n"
+            "Examples:\n"
+            "  python 01-Video-Preparation/main.py                        # Prepare all videos (skips completed ones)\n"
+            "  python 01-Video-Preparation/main.py video-1.mp4            # Prepare only selected video(s)\n"
+            "  python 01-Video-Preparation/main.py video-1.mp4 --force    # Force re-processing\n"
             "  python 01-Video-Preparation/main.py video-1.mp4 --crop 0,24,720,552\n"
             "  python 01-Video-Preparation/main.py video-1.mp4 --crop none\n"
         ),
@@ -71,19 +71,19 @@ def parse_args() -> argparse.Namespace:
         "videos",
         nargs="*",
         metavar="VIDEO",
-        help="İşlenecek video dosya adları (Dataset/raw/ içinden). Boş bırakılırsa tüm videolar işlenir.",
+        help="Video filenames to process (inside Dataset/raw/). If omitted, all videos are processed.",
     )
     parser.add_argument(
         "--crop",
         type=str,
         default=None,
         metavar="X,Y,W,H|none",
-        help="Manuel kırpma kutusu ('x,y,w,h') veya kırpmayı kapatmak için 'none'.",
+        help="Manual crop box ('x,y,w,h') or 'none' to disable cropping.",
     )
     parser.add_argument(
         "--force",
         action="store_true",
-        help="Zaten düzgün işlenmiş videoları da zorla yeniden işle.",
+        help="Force re-processing even for videos already successfully processed.",
     )
     return parser.parse_args()
 
@@ -122,11 +122,11 @@ def resolve_raw_videos(
         try:
             candidate.relative_to(resolved_raw)
         except ValueError as exc:
-            raise ValueError(f"Video mutlaka '{resolved_raw}' (Dataset/raw/) klasörü içinde olmalıdır: {raw_name}") from exc
+            raise ValueError(f"Video must reside inside '{resolved_raw}' (Dataset/raw/): {raw_name}") from exc
         if not candidate.is_file():
-            raise FileNotFoundError(f"Video '{raw_name}' '{resolved_raw}' klasöründe bulunamadı.")
+            raise FileNotFoundError(f"Video '{raw_name}' was not found in '{resolved_raw}'.")
         if candidate.suffix.lower() not in exts:
-            raise ValueError(f"Desteklenmeyen format '{candidate.suffix}'. Desteklenenler: {', '.join(SUPPORTED_VIDEO_EXTENSIONS)}")
+            raise ValueError(f"Unsupported format '{candidate.suffix}'. Supported formats: {', '.join(SUPPORTED_VIDEO_EXTENSIONS)}")
         if candidate not in seen:
             seen.add(candidate)
             selected.append(candidate)
@@ -350,26 +350,26 @@ def _check_phase1_complete(
     auth_video_dir = video_out_dir / VIDEOS_SUBDIR / AUTHENTIC_SUBDIR
     prep_meta_dir = video_out_dir / METADATA_SUBDIR / PREPARATION_SUBDIR
     if not video_out_dir.is_dir():
-        return False, "çıktı klasörü yok", None
+        return False, "output directory missing", None
 
     report_path = prep_meta_dir / f"{stem}_analysis.json"
     if not report_path.is_file() or report_path.stat().st_size == 0:
-        return False, "analysis.json eksik veya boş", None
+        return False, "analysis.json missing or empty", None
 
     try:
         report = load_json(report_path)
     except Exception:
-        return False, "analysis.json bozuk", None
+        return False, "corrupted analysis.json", None
 
     if not isinstance(report, dict) or report.get("status") != "processed":
         return False, f"status='{report.get('status') if isinstance(report, dict) else 'invalid'}'", None
 
     if not (report.get("final_validation") or {}).get("passed", False):
-        return False, "final_validation geçmemiş", None
+        return False, "final_validation did not pass", None
 
     saved_hash = report.get("raw_video_sha256")
     if saved_hash and saved_hash != compute_file_sha256(raw_video_path):
-        return False, "ham video dosyası değişmiş (SHA-256 farklı)", None
+        return False, "raw video file changed (SHA-256 mismatch)", None
 
     required_files = [
         auth_video_dir / f"{stem}{OUTPUT_VIDEO_EXTENSION}",
@@ -379,9 +379,9 @@ def _check_phase1_complete(
     ]
     for req in required_files:
         if not req.is_file() or req.stat().st_size == 0:
-            return False, f"eksik veya boş dosya: {req.name}", None
+            return False, f"missing or empty file: {req.name}", None
 
-    return True, "tüm çıktılar eksiksiz ve doğrulanmış", report
+    return True, "all outputs complete and verified", report
 
 
 def run_pipeline(
@@ -416,7 +416,7 @@ def run_pipeline(
             is_complete, reason, existing = _check_phase1_complete(video_path, output_dir)
             if is_complete and existing is not None:
                 logger.warning(
-                    "[%s] Zaten düzgün işlenmiş, atlanıyor (yeniden işlemek için --force kullanın).",
+                    "[%s] Already processed cleanly, skipping (use --force to re-process).",
                     video_path.name,
                 )
                 reports.append({**existing, "skipped_existing": True})
@@ -424,7 +424,7 @@ def run_pipeline(
                 skipped += 1
                 continue
             if (Path(output_dir) / video_path.stem).is_dir():
-                logger.info("[%s] Yarım kalmış veya eksik çıktı tespit edildi (%s); yeniden işleniyor.", video_path.name, reason)
+                logger.info("[%s] Incomplete or missing output detected (%s); re-processing.", video_path.name, reason)
 
         try:
             res = process_single_video(
@@ -504,7 +504,7 @@ def main() -> None:
         sys.exit(1)
 
     if not selected_videos:
-        logger.warning("'%s' klasöründe desteklenen video bulunamadı.", RAW_DIR)
+        logger.warning("No supported videos found in '%s'.", RAW_DIR)
         return
 
     run_pipeline(

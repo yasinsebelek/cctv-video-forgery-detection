@@ -7,7 +7,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 add_compile_options(-O2 -Wall -Wextra)
 
-# Cikti ikili dosyasini bu modulun kendi bin/ klasorune cikar
+# Output the compiled binary directly into this module's own bin/ directory
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/bin")
 
 set(COMMON_DIR "${CMAKE_SOURCE_DIR}/../../common")

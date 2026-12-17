@@ -49,7 +49,7 @@ VideoRunResult AnalysisPipeline::analyzeVideo(const std::string& video_path,
         bool has_prev_pts = false;
         int64_t prev_pts = 0;
 
-        // Tek gecisli streaming dongusu: Packet 0 -> Packet 1 -> Packet 2 ...
+        // Single-pass streaming loop: Packet 0 -> Packet 1 -> Packet 2 ...
         res.total_frames = loader.streamAll([&](const FramePacket& packet) {
             if (packet.pict_type == 'I') {
                 ++res.count_i;
@@ -85,33 +85,33 @@ VideoRunResult AnalysisPipeline::analyzeVideo(const std::string& video_path,
 
         if (verbose_report) {
             std::cout << "=== Video Metadata (FFmpeg) ===\n";
-            std::cout << "Dosya      : " << res.meta.filepath << "\n";
-            std::cout << "Kodek      : " << res.meta.codec_name << "\n";
-            std::cout << "Cozunurluk : " << res.meta.width << "x" << res.meta.height << "\n";
+            std::cout << "File       : " << res.meta.filepath << "\n";
+            std::cout << "Codec      : " << res.meta.codec_name << "\n";
+            std::cout << "Resolution : " << res.meta.width << "x" << res.meta.height << "\n";
             std::cout << std::fixed << std::setprecision(2);
             std::cout << "FPS        : " << res.meta.fps << "\n";
             std::cout << "Time Base  : " << res.meta.time_base_num << "/" << res.meta.time_base_den
                       << " (" << std::setprecision(6) << res.meta.time_base_sec << " s)\n";
             std::cout << std::setprecision(2);
-            std::cout << "Sure (sn)  : " << res.meta.duration_sec << "\n";
-            std::cout << "Tahmini Kr.: " << res.meta.estimated_frames << "\n\n";
+            std::cout << "Duration   : " << res.meta.duration_sec << " s\n";
+            std::cout << "Est. Frames: " << res.meta.estimated_frames << "\n\n";
 
             for (const auto& mod : modules) {
                 mod->printSummary(std::cout);
             }
 
-            std::cout << "=== Streaming Altyapi & Ozet ===\n";
-            std::cout << "Okunan Kare Sayisi     : " << res.total_frames << "\n";
-            std::cout << "Kare Tipleri (GOP)     : I=" << res.count_i
+            std::cout << "=== Streaming Pipeline & Summary ===\n";
+            std::cout << "Decoded Frames         : " << res.total_frames << "\n";
+            std::cout << "Frame Types (GOP)      : I=" << res.count_i
                       << " | P=" << res.count_p
                       << " | B=" << res.count_b << "\n";
-            std::cout << "Eksik / Hatali PTS     : " << res.missing_pts
+            std::cout << "Missing / Non-Mono PTS : " << res.missing_pts
                       << " / " << res.non_monotonic_pts << "\n";
-            std::cout << "Cikarilan Ozellik Adedi: " << res.features.size()
-                      << " sayisal metrik\n";
-            std::cout << "Toplam Sure            : " << res.elapsed_ms << " ms ("
+            std::cout << "Extracted Features     : " << res.features.size()
+                      << " numeric metrics\n";
+            std::cout << "Total Time             : " << res.elapsed_ms << " ms ("
                       << (res.elapsed_ms > 0.0 ? (res.total_frames * 1000.0 / res.elapsed_ms) : 0.0)
-                      << " FPS hizinda)\n";
+                      << " FPS)\n";
         }
     } catch (const std::exception& ex) {
         res.ok = false;
@@ -129,15 +129,15 @@ std::vector<VideoRunResult> AnalysisPipeline::analyzeBatch(const std::vector<Dat
         return results;
     }
 
-    // Paralel isci havuzu: her thread kendi VideoLoader + 7 moduluyle bagimsiz calisir
+    // Parallel worker pool: each thread runs independently with its own VideoLoader + 7 modules
     std::atomic<size_t> next_idx{0};
     std::atomic<size_t> done_count{0};
     std::mutex log_mtx;
 
     const int worker_count = std::min(std::max(1, num_threads), static_cast<int>(total));
 
-    // Birden fazla video paralel islenirken OpenCV ve FFmpeg'in kendi ic thread havuzlarini
-    // 1'e sabitlemek cekirdek yarisini (oversubscription) onleyip gercek paralel hizlanma saglar.
+    // When processing multiple videos in parallel, pinning OpenCV and FFmpeg's internal thread pools
+    // to 1 prevents CPU oversubscription and achieves genuine parallel speedup.
     const int prev_cv_threads = cv::getNumThreads();
     const int dec_threads = (worker_count > 1) ? 1 : 0;
     if (worker_count > 1) {
@@ -158,7 +158,7 @@ std::vector<VideoRunResult> AnalysisPipeline::analyzeBatch(const std::vector<Dat
                 const auto& entry = entries[idx];
                 {
                     std::lock_guard<std::mutex> lock(log_mtx);
-                    std::cout << "[T" << worker_id << " BASLADI] " << entry.video_group
+                    std::cout << "[T" << worker_id << " START] " << entry.video_group
                               << " | " << entry.attack_type << "/" << entry.subtype << "\n";
                     std::cout.flush();
                 }
@@ -169,14 +169,14 @@ std::vector<VideoRunResult> AnalysisPipeline::analyzeBatch(const std::vector<Dat
                 {
                     std::lock_guard<std::mutex> lock(log_mtx);
                     std::cout << "[" << std::setw(3) << completed << "/" << total << "] [T"
-                              << worker_id << " BITTI]   " << entry.video_group
+                              << worker_id << " DONE]  " << entry.video_group
                               << " | " << entry.attack_type << "/" << entry.subtype;
                     if (r.ok) {
                         std::cout << " -> OK (" << std::fixed << std::setprecision(1)
-                                  << (r.elapsed_ms / 1000.0) << " sn, "
-                                  << r.total_frames << " kare)\n";
+                                  << (r.elapsed_ms / 1000.0) << " s, "
+                                  << r.total_frames << " frames)\n";
                     } else {
-                        std::cout << " -> HATA: " << r.error_msg << "\n";
+                        std::cout << " -> ERROR: " << r.error_msg << "\n";
                     }
                     std::cout.flush();
                 }

@@ -9,8 +9,8 @@ namespace forgery {
 
 namespace {
 
-// Genislik 640 pikselden buyukse SSIM hesabini hizlandirmak icin yalnizca gecici kopyayi kucultur.
-// Orijinal packet.y_frame bellegine asla dokunulmaz.
+// If width exceeds 640 pixels, downscales only a temporary copy to speed up SSIM computation.
+// Never mutates the original packet.y_frame buffer.
 cv::Mat prepareForSSIM(const cv::Mat& src) {
     constexpr int kMaxSsimWidth = 640;
     if (src.cols <= kMaxSsimWidth) {
@@ -23,8 +23,8 @@ cv::Mat prepareForSSIM(const cv::Mat& src) {
     return resized;
 }
 
-// Her kareyi 16x16 boyutunda, sifir-ortalamali ve birim uzunluklu (1x256 float) parmak izine cevirir.
-// Boylece ardisik olmayan kopya ve dongu aramasi tek matris carpimiyla (D * D^T) milisaniyelerde biter.
+// Converts each frame into a 16x16 zero-mean unit-norm (1x256 float) fingerprint.
+// Enables non-adjacent duplicate and loop search in milliseconds via a single matrix multiply (D * D^T).
 cv::Mat buildCompactDescriptor(const cv::Mat& y_frame) {
     cv::Mat small_img;
     cv::resize(y_frame, small_img, cv::Size(16, 16), 0, 0, cv::INTER_AREA);
@@ -47,14 +47,14 @@ cv::Mat buildCompactDescriptor(const cv::Mat& y_frame) {
 FrameSimilarityModule::FrameSimilarityModule(int min_non_adjacent_gap, size_t max_descriptors)
     : min_non_adjacent_gap_(min_non_adjacent_gap), max_descriptors_(max_descriptors) {}
 
-// 1) MAE (Mean Absolute Error): Ortalama mutlak piksel farki [0..255] -> benzerse DUSUK
+// 1) MAE (Mean Absolute Error): Mean absolute pixel difference [0..255] -> LOW when similar
 double FrameSimilarityModule::computeMAE(const cv::Mat& img1, const cv::Mat& img2) {
     cv::Mat diff;
     cv::absdiff(img1, img2, diff);
     return cv::mean(diff)[0];
 }
 
-// 2) MSE (Mean Squared Error): Ortalama karesel piksel farki -> benzerse DUSUK
+// 2) MSE (Mean Squared Error): Mean squared pixel difference -> LOW when similar
 double FrameSimilarityModule::computeMSE(const cv::Mat& img1, const cv::Mat& img2) {
     cv::Mat f1, f2, diff;
     img1.convertTo(f1, CV_32F);
@@ -64,7 +64,7 @@ double FrameSimilarityModule::computeMSE(const cv::Mat& img1, const cv::Mat& img
     return cv::mean(sq_diff)[0];
 }
 
-// 3) PSNR (Peak Signal-to-Noise Ratio): Hata miktarinin logaritmik (dB) ifadesi -> benzerse YUKSEK
+// 3) PSNR (Peak Signal-to-Noise Ratio): Logarithmic (dB) error measure -> HIGH when similar
 double FrameSimilarityModule::computePSNRFromMSE(double mse) {
     if (mse <= 1e-12) {
         return kMaxPsnrDb;
@@ -73,7 +73,7 @@ double FrameSimilarityModule::computePSNRFromMSE(double mse) {
     return std::min(psnr, kMaxPsnrDb);
 }
 
-// 4) SSIM (Structural Similarity Index): 11x11 Gauss penceresiyle yerel yapisal benzerlik [0..1]
+// 4) SSIM (Structural Similarity Index): Local structural similarity with 11x11 Gaussian window [0..1]
 double FrameSimilarityModule::computeSSIM(const cv::Mat& img1, const cv::Mat& img2) {
     constexpr float C1 = (0.01f * 255.0f) * (0.01f * 255.0f); // 6.5025
     constexpr float C2 = (0.03f * 255.0f) * (0.03f * 255.0f); // 58.5225
@@ -121,7 +121,7 @@ double FrameSimilarityModule::computeSSIM(const cv::Mat& img1, const cv::Mat& im
     return cv::mean(ssim_map)[0];
 }
 
-// 5) NCC (Normalized Cross-Correlation): Parlaklik/kontrast bagimsiz korelasyon [-1..1]
+// 5) NCC (Normalized Cross-Correlation): Brightness/contrast-invariant correlation [-1..1]
 double FrameSimilarityModule::computeNCC(const cv::Mat& img1, const cv::Mat& img2) {
     cv::Mat f1, f2;
     img1.convertTo(f1, CV_64F);
@@ -171,7 +171,7 @@ void FrameSimilarityModule::init(const VideoMeta& meta) {
 void FrameSimilarityModule::processFrame(const FramePacket& packet) {
     bool is_dynamic_frame = false;
 
-    // 1. Bir onceki kare (prev_y_) ile mevcut kareyi (packet.y_frame) karsilastir
+    // 1. Compare previous frame (prev_y_) with current frame (packet.y_frame)
     if (!prev_y_.empty()) {
         const double mae = computeMAE(prev_y_, packet.y_frame);
         const double mse = computeMSE(prev_y_, packet.y_frame);
@@ -185,7 +185,7 @@ void FrameSimilarityModule::processFrame(const FramePacket& packet) {
         ssim_stats_.push(ssim, prev_frame_idx_);
         ncc_stats_.push(ncc, prev_frame_idx_);
 
-        // Gercek hareket iceren dinamik kare isareti (bos CCTV sahnesiyle donguyu ayirmak icin)
+        // Dynamic frame flag indicating real motion (to separate loops from empty CCTV backgrounds)
         if (mae > 0.25 && ssim < 0.9985) {
             is_dynamic_frame = true;
         }
@@ -198,7 +198,7 @@ void FrameSimilarityModule::processFrame(const FramePacket& packet) {
         }
     }
 
-    // 2. Uzak kare kopya & dongu aramasi icin 16x16 kompakt parmak izini kaydet
+    // 2. Store 16x16 compact fingerprint for non-adjacent duplicate & loop search
     if (max_descriptors_ > 0 &&
         (packet.index % descriptor_stride_ == 0) &&
         descriptors_.size() < max_descriptors_) {
@@ -207,7 +207,7 @@ void FrameSimilarityModule::processFrame(const FramePacket& packet) {
         descriptor_is_dynamic_.push_back(is_dynamic_frame ? 1 : 0);
     }
 
-    // 3. Yalnizca son kareyi tut; onceki karenin referans sayaci dusup RAM'den otomatik silinir
+    // 3. Retain only the last frame; previous frame refcount drops and is freed automatically
     prev_y_ = packet.y_frame;
     prev_frame_idx_ = packet.index;
 }
@@ -226,10 +226,10 @@ void FrameSimilarityModule::finalize() {
         features_.near_duplicate_ratio = static_cast<double>(near_dup_count_) / total;
     }
 
-    // Hizli matris carpimi (S = D * D^T) ile:
-    // (a) Ardisik olmayan en benzer kare cifti
-    // (b) Ileri dongu (forward temporal loop) paralel kosegen analizi
-    // (c) Geri-ileri dongu (ping-pong temporal loop) ters kosegen analizi
+    // Fast matrix multiplication (S = D * D^T) for:
+    // (a) Most similar non-adjacent frame pair
+    // (b) Forward temporal loop parallel diagonal analysis
+    // (c) Ping-pong temporal loop anti-diagonal analysis
     const size_t m = descriptors_.size();
     if (m >= 2) {
         cv::Mat D(static_cast<int>(m), 256, CV_32F);
@@ -239,7 +239,7 @@ void FrameSimilarityModule::finalize() {
 
         cv::Mat sim_matrix = D * D.t();
 
-        // (a) Ardisik olmayan en yuksek korelasyon
+        // (a) Highest non-adjacent correlation
         double best_corr = -2.0;
         int best_i = -1;
         int best_j = -1;
@@ -266,12 +266,12 @@ void FrameSimilarityModule::finalize() {
             features_.non_adjacent_best_pair = {best_i, best_j};
         }
 
-        // Hareketli kare dongu esigi (16x16 normalize korelasyon > 0.996 = neredeyse birebir sahne)
+        // Dynamic frame loop threshold (16x16 normalized correlation > 0.996 = near-identical scene)
         constexpr float kLoopMatchThresh = 0.996f;
-        const size_t min_loop_lag = 15; // En az ~0.6 sn uzunlugunda dongu periyodu
+        const size_t min_loop_lag = 15; // Loop period of at least ~0.6 s
 
-        // (b) Ileri dongu (forward loop): her d gecikmesi icin (i, i+d) paralel kosegenini tara
-        // Yalnizca her iki kare de hareketli (is_dynamic) olan eslesmeleri sayarak bos sahneyi ele
+        // (b) Forward loop: scan parallel diagonal (i, i+d) for each lag d
+        // Count only matches where both frames are dynamic (is_dynamic) to ignore empty scenes
         int best_fwd_dyn_run = 0;
         int best_fwd_lag = 0;
         for (size_t lag = min_loop_lag; lag < m; ++lag) {
@@ -298,16 +298,16 @@ void FrameSimilarityModule::finalize() {
             static_cast<double>(best_fwd_dyn_run) / static_cast<double>(m);
         features_.loop_forward_best_lag = best_fwd_lag;
 
-        // (c) Ping-pong dongu (anti-diagonal): i + j = sum sabitken (i azalir, j artar)
-        // Gercek dunyada hareket zaman icinde simetrik geri sarmaz; ping-pong dongude uzun ters kosegen olusur
+        // (c) Ping-pong loop (anti-diagonal): i + j = sum constant (i decreases, j increases)
+        // Real-world motion does not rewind symmetrically; ping-pong loops form long anti-diagonals
         int best_pp_dyn_run = 0;
         int best_pp_center = -1;
         for (size_t sum = 4; sum <= 2 * (m - 1) - 4; ++sum) {
             int curr_dyn_run = 0;
-            // Merkezden disari dogru yuru: i = (sum - 1)/2 geriye, j = sum - i ileriye
+            // Walk outward from center: i = (sum - 1)/2 backward, j = sum - i forward
             int i = static_cast<int>((sum - 1) / 2);
             int j = static_cast<int>(sum) - i;
-            // Cok yakin komsu (j - i < 3) kareleri atla (dogal benzerlikten kacinmak icin)
+            // Skip very close neighbors (j - i < 3) to avoid natural temporal similarity
             while (i >= 0 && j < static_cast<int>(m)) {
                 if (j - i >= 3) {
                     const float sim_val = sim_matrix.at<float>(i, j);
@@ -336,7 +336,7 @@ void FrameSimilarityModule::finalize() {
         features_.loop_pingpong_center_frame = best_pp_center;
     }
 
-    // Analiz bittigi anda tutulan tum kare ve parmak izi bellegini serbest birak
+    // Release all retained frame and descriptor memory once analysis completes
     prev_y_.release();
     descriptors_.clear();
     descriptors_.shrink_to_fit();
@@ -347,57 +347,57 @@ void FrameSimilarityModule::finalize() {
 }
 
 void FrameSimilarityModule::printSummary(std::ostream& os) const {
-    os << "=== [1/7] Frame Similarity (Kare Benzerligi & Dongu Tespiti) ===\n";
+    os << "=== [1/7] Frame Similarity & Loop Detection ===\n";
     os << std::fixed << std::setprecision(5);
-    os << "Gecis Sayisi : " << features_.transitions << "\n";
+    os << "Transitions  : " << features_.transitions << "\n";
 
-    os << "MAE  (dusuk=benzer)  -> mean: " << features_.mae.mean
+    os << "MAE  (low=similar)   -> mean: " << features_.mae.mean
        << " | std: " << features_.mae.stddev
        << " | min: " << features_.mae.min_val
        << " | max: " << features_.mae.max_val
-       << " (kare " << features_.mae.max_idx << "->" << (features_.mae.max_idx + 1) << ")"
+       << " (frame " << features_.mae.max_idx << "->" << (features_.mae.max_idx + 1) << ")"
        << " | max_z: " << features_.mae.max_zscore << "\n";
 
-    os << "MSE  (dusuk=benzer)  -> mean: " << features_.mse.mean
+    os << "MSE  (low=similar)   -> mean: " << features_.mse.mean
        << " | std: " << features_.mse.stddev
        << " | min: " << features_.mse.min_val
        << " | max: " << features_.mse.max_val
-       << " (kare " << features_.mse.max_idx << "->" << (features_.mse.max_idx + 1) << ")"
+       << " (frame " << features_.mse.max_idx << "->" << (features_.mse.max_idx + 1) << ")"
        << " | max_z: " << features_.mse.max_zscore << "\n";
 
-    os << "PSNR (yuksek=benzer) -> mean: " << std::setprecision(2) << features_.psnr.mean << " dB"
+    os << "PSNR (high=similar)  -> mean: " << std::setprecision(2) << features_.psnr.mean << " dB"
        << " | std: " << features_.psnr.stddev << " dB"
        << " | min: " << features_.psnr.min_val << " dB"
-       << " (kare " << features_.psnr.min_idx << "->" << (features_.psnr.min_idx + 1) << ")"
+       << " (frame " << features_.psnr.min_idx << "->" << (features_.psnr.min_idx + 1) << ")"
        << " | max: " << features_.psnr.max_val << " dB"
        << " | min_z: " << features_.psnr.min_zscore << "\n";
 
     os << std::setprecision(5);
-    os << "SSIM (yuksek=benzer) -> mean: " << features_.ssim.mean
+    os << "SSIM (high=similar)  -> mean: " << features_.ssim.mean
        << " | std: " << features_.ssim.stddev
        << " | min: " << features_.ssim.min_val
-       << " (kare " << features_.ssim.min_idx << "->" << (features_.ssim.min_idx + 1) << ")"
+       << " (frame " << features_.ssim.min_idx << "->" << (features_.ssim.min_idx + 1) << ")"
        << " | min_z: " << features_.ssim.min_zscore << "\n";
 
-    os << "NCC  (yuksek=benzer) -> mean: " << features_.ncc.mean
+    os << "NCC  (high=similar)  -> mean: " << features_.ncc.mean
        << " | std: " << features_.ncc.stddev
        << " | min: " << features_.ncc.min_val
-       << " (kare " << features_.ncc.min_idx << "->" << (features_.ncc.min_idx + 1) << ")"
+       << " (frame " << features_.ncc.min_idx << "->" << (features_.ncc.min_idx + 1) << ")"
        << " | min_z: " << features_.ncc.min_zscore << "\n";
 
-    os << "Birebir Kopya Orani (MSE<1e-4)  : " << features_.exact_duplicate_ratio << "\n";
-    os << "Yakin-Kopya Orani (SSIM>0.999)  : " << features_.near_duplicate_ratio << "\n";
+    os << "Exact Duplicate Ratio (MSE<1e-4): " << features_.exact_duplicate_ratio << "\n";
+    os << "Near-Duplicate Ratio (SSIM>.999): " << features_.near_duplicate_ratio << "\n";
     if (features_.non_adjacent_best_pair.first >= 0) {
-        os << "Ardisik-Olmayan Max Corr        : " << features_.non_adjacent_max_corr
-           << " (kare " << features_.non_adjacent_best_pair.first
-           << " <-> kare " << features_.non_adjacent_best_pair.second << ")\n";
+        os << "Non-Adjacent Max Corr           : " << features_.non_adjacent_max_corr
+           << " (frame " << features_.non_adjacent_best_pair.first
+           << " <-> frame " << features_.non_adjacent_best_pair.second << ")\n";
     }
-    os << "Ileri Dongu (Forward Loop)      : " << features_.loop_forward_dyn_run
-       << " dinamik kare (oran: " << features_.loop_forward_dyn_ratio
-       << " | periyot: " << features_.loop_forward_best_lag << " kare)\n";
-    os << "Ping-Pong Dongu (Ters Kosegen)  : " << features_.loop_pingpong_dyn_run
-       << " dinamik kare (oran: " << features_.loop_pingpong_dyn_ratio
-       << " | merkez kare: " << features_.loop_pingpong_center_frame << ")\n\n";
+    os << "Forward Loop (Dynamic Run)      : " << features_.loop_forward_dyn_run
+       << " dynamic frames (ratio: " << features_.loop_forward_dyn_ratio
+       << " | period: " << features_.loop_forward_best_lag << " frames)\n";
+    os << "Ping-Pong Loop (Anti-Diagonal)  : " << features_.loop_pingpong_dyn_run
+       << " dynamic frames (ratio: " << features_.loop_pingpong_dyn_ratio
+       << " | center frame: " << features_.loop_pingpong_center_frame << ")\n\n";
 }
 
 void FrameSimilarityModule::exportFeatures(std::vector<std::pair<std::string, double>>& out) const {

@@ -113,11 +113,11 @@ void StaticIntervalModule::processFrame(const FramePacket& packet) {
         has_first_frame_ = true;
     }
 
-    // 1. Orijinal y_frame'e dokunmadan 5x5 Gauss bulanik kopya uret
+    // 1. Produce a 5x5 Gaussian blurred copy without mutating original y_frame
     cv::Mat curr_blur;
     cv::GaussianBlur(packet.y_frame, curr_blur, cv::Size(5, 5), 1.2);
 
-    // 2. Onceki kare ile hem tum-kare hem de 4x4 bolgesel farklari olc
+    // 2. Measure both full-frame and 4x4 regional differences against previous frame
     if (!prev_y_.empty()) {
         cv::Mat raw_diff, blur_diff;
         cv::absdiff(packet.y_frame, prev_y_, raw_diff);
@@ -136,7 +136,7 @@ void StaticIntervalModule::processFrame(const FramePacket& packet) {
             noise_suppression_stats_.push(suppression, prev_frame_idx_);
         }
 
-        // 4x4 bolgesel analiz (region_freezing tespiti - mevcut fark matrislerinden sifira yakin maliyetle)
+        // 4x4 regional analysis (region_freezing detection at near-zero extra cost from existing diff matrices)
         const int bh = raw_diff.rows / kGrid;
         const int bw = raw_diff.cols / kGrid;
         if (bh >= 8 && bw >= 8) {
@@ -166,7 +166,7 @@ void StaticIntervalModule::processFrame(const FramePacket& packet) {
         ++transitions_;
     }
 
-    // 3. Yalnizca son kareyi ve bulanik kopyasini tut
+    // 3. Retain only the last frame and its blurred copy
     prev_y_ = packet.y_frame;
     prev_blur_ = std::move(curr_blur);
     prev_frame_idx_ = packet.index;
@@ -195,7 +195,7 @@ void StaticIntervalModule::finalize() {
         features_.longest_struct_ratio =
             static_cast<double>(struct_tracker_.max_len_frames) / total;
 
-        // 4x4 bolgesel ozet metrikleri (region_freezing kontrast analizi)
+        // 4x4 regional summary metrics (region_freezing contrast analysis)
         std::vector<double> strict_ratios;
         std::vector<double> struct_ratios;
         std::vector<double> blur_means;
@@ -256,45 +256,45 @@ void StaticIntervalModule::finalize() {
             static_cast<double>(struct_tracker_.qualifying_interval_count);
     }
 
-    // Bellek temizligi
+    // Memory cleanup
     prev_y_.release();
     prev_blur_.release();
 }
 
 void StaticIntervalModule::printSummary(std::ostream& os) const {
-    os << "=== [4/7] Static Interval Analysis (Statik Aralik & Bolgesel Dondurma) ===\n";
+    os << "=== [4/7] Static Interval & Regional Freezing Analysis ===\n";
     os << std::fixed << std::setprecision(4);
 
-    os << "Siki Statik (saf)    -> toplam_oran: " << features_.strict_total_ratio
-       << " | en_uzun: " << std::setprecision(2) << features_.longest_strict_sec << " sn"
-       << " (%" << (features_.longest_strict_ratio * 100.0) << ")"
-       << " | blok_sayisi: " << features_.strict_interval_count;
+    os << "Strict Static (pure) -> total_ratio: " << features_.strict_total_ratio
+       << " | longest: " << std::setprecision(2) << features_.longest_strict_sec << " s"
+       << " (" << (features_.longest_strict_ratio * 100.0) << "%)"
+       << " | intervals: " << features_.strict_interval_count;
     if (features_.strict_start_frame >= 0) {
-        os << " [kare " << features_.strict_start_frame << "->" << features_.strict_end_frame << "]";
+        os << " [frame " << features_.strict_start_frame << "->" << features_.strict_end_frame << "]";
     }
     os << "\n";
 
     os << std::setprecision(4);
-    os << "Yapisal Statik (5x5) -> toplam_oran: " << features_.struct_total_ratio
-       << " | en_uzun: " << std::setprecision(2) << features_.longest_struct_sec << " sn"
-       << " (%" << (features_.longest_struct_ratio * 100.0) << ")"
-       << " | blok_sayisi: " << features_.struct_interval_count
-       << " | ort_blok: " << features_.struct_mean_sec << " sn";
+    os << "Struct Static (5x5)  -> total_ratio: " << features_.struct_total_ratio
+       << " | longest: " << std::setprecision(2) << features_.longest_struct_sec << " s"
+       << " (" << (features_.longest_struct_ratio * 100.0) << "%)"
+       << " | intervals: " << features_.struct_interval_count
+       << " | mean_len: " << features_.struct_mean_sec << " s";
     if (features_.struct_start_frame >= 0) {
-        os << " [kare " << features_.struct_start_frame << "->" << features_.struct_end_frame << "]";
+        os << " [frame " << features_.struct_start_frame << "->" << features_.struct_end_frame << "]";
     }
     os << "\n";
 
     os << std::setprecision(4);
-    os << "Gurultu Bastirma     -> mean: " << features_.noise_suppression.mean
+    os << "Noise Suppression    -> mean: " << features_.noise_suppression.mean
        << " | std: " << features_.noise_suppression.stddev
        << " | max: " << features_.noise_suppression.max_val << "\n";
 
-    os << "4x4 Bolgesel Analiz  -> max_siki: " << features_.region_max_strict_ratio
-       << " | max_yapisal: " << features_.region_max_struct_ratio
-       << " | kontrast: " << features_.region_static_contrast
+    os << "4x4 Regional Grid    -> max_strict: " << features_.region_max_strict_ratio
+       << " | max_struct: " << features_.region_max_struct_ratio
+       << " | contrast: " << features_.region_static_contrast
        << " | min/p75_blur: " << features_.region_min_to_p75_blur_mae
-       << " | gurultu_kontrast: " << features_.region_noise_supp_contrast << "\n\n";
+       << " | noise_contrast: " << features_.region_noise_supp_contrast << "\n\n";
 }
 
 void StaticIntervalModule::exportFeatures(

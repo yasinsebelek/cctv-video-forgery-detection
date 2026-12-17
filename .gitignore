@@ -19,3 +19,6 @@ __pycache__/
 
 # Local dataset videos & generated outputs (pure code + docs only in Git)
 Dataset/
+
+# Local archives (excluded from Git)
+*.zip

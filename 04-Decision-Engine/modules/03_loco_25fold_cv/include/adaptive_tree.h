@@ -7,7 +7,7 @@
 
 namespace decision {
 
-// 8-dalli kamera-bagimsiz karar agacinin tek bir turda otomatik hesaplanan esikleri
+// Automatically computed thresholds for a single fold of the 8-branch camera-agnostic rule tree
 struct LocoTreeConfig {
     double d1_fs_ncc_mean_min = 0.0;
     double d2_fs_near_dup_ratio_min = 0.0;
@@ -48,7 +48,7 @@ struct LocoTreeConfig {
     }
 };
 
-// MODUL 03 icindeki bagimsiz 8-dalli otomatik adaptif karar agaci
+// Independent 8-branch automatic adaptive rule tree inside MODULE 03
 class LocoAdaptiveTree : public IClassifierModel {
 public:
     static constexpr int kBranchCount = 8;
@@ -57,10 +57,10 @@ public:
 
     std::string name() const override { return "03_loco_25fold_cv"; }
 
-    // Yalnizca 24 egitim kamerasindaki gercek (authentic) videolardan 8 esigi hesaplar
+    // Computes the 8 thresholds exclusively from authentic videos in the 24 training cameras
     void fit(const std::vector<VideoSample>& train_samples) override;
 
-    // Disarida birakilan 1 kor kameranin videosu icin SAHTE / GERCEK karari verir
+    // Predicts FORGED / AUTHENTIC for videos from the 1 held-out blind camera
     Prediction predict(const VideoSample& sample) const override;
 
     const LocoTreeConfig& config() const { return cfg_; }

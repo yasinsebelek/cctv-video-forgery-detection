@@ -93,7 +93,7 @@ def resolve_target_bundles(
     """Resolve requested video bundle(s) by name (e.g. 'video-1' or 'video-1.mp4') or --all."""
     root = Path(input_root).resolve()
     if not root.is_dir():
-        raise FileNotFoundError(f"Girdi klasörü bulunamadı: {root}")
+        raise FileNotFoundError(f"Input directory not found: {root}")
 
     if process_all:
         return root, list_prepared_bundles(root)
@@ -109,13 +109,13 @@ def resolve_target_bundles(
         try:
             folder.relative_to(root)
         except ValueError as exc:
-            raise ValueError(f"Geçersiz video adı '{raw_name}': Girdi klasörü içinde olmalıdır ({root}).") from exc
+            raise ValueError(f"Invalid video name '{raw_name}': must reside inside input directory ({root}).") from exc
 
         bundle = _find_video_bundle_in_folder(folder)
         if bundle is None:
             raise FileNotFoundError(
-                f"'{stem}' için hazır Faz 1 çıktısı bulunamadı ({folder}). "
-                f"Klasörde '{stem}.mp4' ve '{stem}_analysis.json' bulunmalıdır."
+                f"No prepared Phase 1 output found for '{stem}' ({folder}). "
+                f"Expected '{stem}.mp4' and '{stem}_analysis.json'."
             )
         if stem not in seen:
             seen.add(stem)

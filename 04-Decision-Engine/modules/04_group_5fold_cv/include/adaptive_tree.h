@@ -7,7 +7,7 @@
 
 namespace decision {
 
-// 5-Fold Group CV turunda 20 egitim kamerasindan hesaplanan 8 esik
+// 8 thresholds computed from 20 training cameras in a 5-Fold Group CV fold
 struct Group5TreeConfig {
     double d1_fs_ncc_mean_min = 0.0;
     double d2_fs_near_dup_ratio_min = 0.0;
@@ -37,7 +37,7 @@ struct Group5TreeConfig {
     }
 };
 
-// MODUL 04 icindeki bagimsiz 8-dalli otomatik adaptif karar agaci
+// Independent 8-branch automatic adaptive rule tree inside MODULE 04
 class Group5AdaptiveTree : public IClassifierModel {
 public:
     static constexpr int kBranchCount = 8;
@@ -46,10 +46,10 @@ public:
 
     std::string name() const override { return "04_group_5fold_cv"; }
 
-    // Yalnizca 20 egitim kamerasindaki gercek (authentic) videolardan 8 esigi hesaplar
+    // Computes the 8 thresholds exclusively from authentic videos in the 20 training cameras
     void fit(const std::vector<VideoSample>& train_samples) override;
 
-    // Disarida birakilan 5 kor kameranin videolari icin SAHTE / GERCEK karari verir
+    // Predicts FORGED / AUTHENTIC for videos from the 5 held-out blind cameras
     Prediction predict(const VideoSample& sample) const override;
 
     const Group5TreeConfig& config() const { return cfg_; }

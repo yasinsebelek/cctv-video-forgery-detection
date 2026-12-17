@@ -12,7 +12,7 @@ namespace decision {
 
 namespace {
 
-// Tirnak destekli CSV satir bolucu
+// Quote-aware CSV line splitter
 std::vector<std::string> splitCsvLine(const std::string& line) {
     std::vector<std::string> fields;
     std::string cur;
@@ -74,7 +74,7 @@ std::vector<VideoSample> DatasetLoader::loadCsvFile(const std::string& file_path
     std::vector<VideoSample> samples;
     std::ifstream ifs(file_path);
     if (!ifs.is_open()) {
-        std::cerr << "[UYARI] CSV dosyasi acilamadi: " << file_path << "\n";
+        std::cerr << "[WARN] Failed to open CSV file: " << file_path << "\n";
         return samples;
     }
 
@@ -82,7 +82,7 @@ std::vector<VideoSample> DatasetLoader::loadCsvFile(const std::string& file_path
     if (!std::getline(ifs, header_line)) {
         return samples;
     }
-    // UTF-8 BOM varsa temizle
+    // Strip UTF-8 BOM if present
     if (header_line.size() >= 3 &&
         static_cast<unsigned char>(header_line[0]) == 0xEF &&
         static_cast<unsigned char>(header_line[1]) == 0xBB &&
@@ -150,7 +150,7 @@ std::vector<VideoSample> DatasetLoader::loadDirectory(const std::string& dir_pat
     if (loaded_file_count) *loaded_file_count = 0;
 
     if (!fs::exists(dir_path) || !fs::is_directory(dir_path)) {
-        std::cerr << "[HATA] Veri klasoru bulunamadi: " << dir_path << "\n";
+        std::cerr << "[ERROR] Data directory not found: " << dir_path << "\n";
         return all_samples;
     }
 

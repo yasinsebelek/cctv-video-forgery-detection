@@ -7,29 +7,29 @@
 
 namespace decision {
 
-// Tek bir video icin karar / olasilik cikisi
+// Decision / score output for a single video
 struct Prediction {
-    bool is_forged = false;                   // true = SAHTE, false = GERCEK
-    double score = 0.0;                       // Opsiyonel surekli skor / olasilik [0,1] veya dal sayisi
-    std::vector<std::string> triggered_rules; // Aciklanabilir karar gerekceleri
+    bool is_forged = false;                   // true = FORGED, false = AUTHENTIC
+    double score = 0.0;                       // Optional continuous score / probability [0,1] or triggered branch count
+    std::vector<std::string> triggered_rules; // Explainable decision rationales
 
     std::string verdictLabel() const {
-        return is_forged ? "SAHTE" : "GERCEK";
+        return is_forged ? "FORGED" : "AUTHENTIC";
     }
 };
 
-// Tum bagimsiz karar agaci ve makine ogrenmesi modullerinin uygulayacagi ortak arayuz
+// Common interface implemented by all independent decision-tree and ML modules
 class IClassifierModel {
 public:
     virtual ~IClassifierModel() = default;
 
-    // Modulun raporlarda gorunecek kisa adi
+    // Short module display name for reports
     virtual std::string name() const = 0;
 
-    // Yalnizca verilen egitim ornekleriyle modeli/esikleri egitir
+    // Trains the model / thresholds using only the provided training samples
     virtual void fit(const std::vector<VideoSample>& train_samples) = 0;
 
-    // Tek bir video ornegi icin SAHTE / GERCEK tahmini uretir
+    // Produces a FORGED / AUTHENTIC prediction for a single video sample
     virtual Prediction predict(const VideoSample& sample) const = 0;
 };
 

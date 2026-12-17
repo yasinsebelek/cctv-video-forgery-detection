@@ -10,13 +10,13 @@
 
 namespace forgery {
 
-// [4/7] Statik Aralik Analizi (Tum Kare + 4x4 Bolgesel Region-Freezing Tespiti)
+// [4/7] Static Interval Analysis (Full-Frame + 4x4 Regional Region-Freezing Detection)
 struct StaticIntervalFeatures {
-    // Gercekten islenen gecis sayisi ve videonun gercek suresi (estimated_frames kullanilmaz)
+    // Actually processed transition count and true video duration (never uses estimated_frames)
     size_t transitions = 0;
     double total_duration_sec = 0.0;
 
-    // --- Seviye 1: Siki (Saf) Statik Araliklar (raw_mae < strict_mae_thresh) ---
+    // --- Level 1: Strict (Pure) Static Intervals (raw_mae < strict_mae_thresh) ---
     double strict_total_ratio = 0.0;
     double longest_strict_sec = 0.0;
     double longest_strict_ratio = 0.0;
@@ -24,7 +24,7 @@ struct StaticIntervalFeatures {
     int strict_start_frame = -1;
     int strict_end_frame = -1;
 
-    // --- Seviye 2: Gurultuye Dayanikli Yapisal Statik Araliklar (blur_mae < struct_blur_thresh) ---
+    // --- Level 2: Noise-Resilient Structural Static Intervals (blur_mae < struct_blur_thresh) ---
     double struct_total_ratio = 0.0;
     double longest_struct_sec = 0.0;
     double longest_struct_ratio = 0.0;
@@ -33,21 +33,21 @@ struct StaticIntervalFeatures {
     int struct_start_frame = -1;
     int struct_end_frame = -1;
 
-    // Gurultu Bastirma Orani: raw_mae / (blur_mae + eps)
+    // Noise Suppression Ratio: raw_mae / (blur_mae + eps)
     SeriesStats noise_suppression;
 
-    // --- Seviye 3: 4x4 Bolgesel Statik Analiz (Region Freezing Avcisi) ---
-    // Kadrajin yalnizca bir bolgesi (ROI) donduruldugunde canli bloklarla kontrast olusur
-    double region_max_strict_ratio = 0.0;      // 16 blok icinde en yuksek siki statik oran
-    double region_max_struct_ratio = 0.0;      // 16 blok icinde en yuksek yapisal statik oran
-    double region_static_contrast = 0.0;       // En statik blok - medyan blok yapisal statik farki
-    double region_min_to_p75_blur_mae = 0.0;   // En hareketsiz blok / ust ceyrek blok hareket orani
-    double region_max_noise_supp = 0.0;        // 16 blok icinde en yuksek gurultu bastirma orani
-    double region_noise_supp_contrast = 0.0;   // En gurultulu donuk blok / medyan blok orani (region_noisy!)
+    // --- Level 3: 4x4 Regional Static Analysis (Region Freezing Detector) ---
+    // When only a region (ROI) of the frame is frozen, it contrasts sharply against live blocks
+    double region_max_strict_ratio = 0.0;      // Highest strict static ratio among the 16 blocks
+    double region_max_struct_ratio = 0.0;      // Highest structural static ratio among the 16 blocks
+    double region_static_contrast = 0.0;       // Most static block minus median block structural static ratio
+    double region_min_to_p75_blur_mae = 0.0;   // Ratio of least-moving block to upper-quartile block motion
+    double region_max_noise_supp = 0.0;        // Highest noise suppression ratio among the 16 blocks
+    double region_noise_supp_contrast = 0.0;   // Ratio of noisiest frozen block to median block (region_noisy!)
 };
 
-// [4/7] Akan (Streaming) Statik Aralik & Bolgesel Dondurma Analizi Modulu
-// RAM'de yalnizca son 1 ham kare + son 1 bulaniklastirilmis kareyi tutar.
+// [4/7] Streaming Static Interval & Regional Freezing Analysis Module
+// Keeps only the last raw frame + last blurred frame in RAM.
 class StaticIntervalModule : public IFeatureModule {
 public:
     explicit StaticIntervalModule(double strict_mae_thresh = 0.05,
@@ -67,7 +67,7 @@ private:
     static constexpr int kGrid = 4;
     static constexpr int kNumBlocks = kGrid * kGrid;
 
-    // Kesintisiz bir blogun durumunu takip eden yardimci yapi
+    // Helper struct tracking the state of a contiguous static run
     struct RunTracker {
         bool in_run = false;
         int curr_start_frame = -1;
@@ -89,7 +89,7 @@ private:
         void close(int last_frame, double last_sec, double min_interval_sec);
     };
 
-    // Her 4x4 mekansal blok icin O(1) bellekli istatistik akimcilari
+    // O(1)-memory statistics accumulators for each 4x4 spatial block
     struct BlockAccum {
         double blur_mae_sum = 0.0;
         size_t strict_static_count = 0;

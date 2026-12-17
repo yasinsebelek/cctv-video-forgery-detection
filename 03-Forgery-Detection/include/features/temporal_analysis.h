@@ -9,48 +9,48 @@
 
 namespace forgery {
 
-// [2/7] Zamansal Analiz (Temporal Analysis) ozellik sonuclari
+// [2/7] Temporal Analysis feature results
 struct TemporalAnalysisFeatures {
-    // Gercekten islenen kare gecis sayilari (estimated_frames asla kullanilmaz)
-    size_t d1_count = 0; // 1. fark gecis sayisi (N - 1)
-    size_t d2_count = 0; // 2. fark gecis sayisi (N - 2)
+    // Actually processed frame transition counts (never uses estimated_frames)
+    size_t d1_count = 0; // 1st difference transition count (N - 1)
+    size_t d2_count = 0; // 2nd difference transition count (N - 2)
 
-    // 1) Zamansal 1. fark (hiz): D1(t) = mean(|I_t - I_{t-1}|)
+    // 1) Temporal 1st difference (velocity): D1(t) = mean(|I_t - I_{t-1}|)
     SeriesStats d1;
 
-    // 2) Zamansal 2. fark (ivme): D2(t) = mean(|I_t - 2*I_{t-1} + I_{t-2}|)
-    // Duzgun harekette kucuktur; ani kesme/ekleme ve yapay rastgele gurultude sert yukselir
+    // 2) Temporal 2nd difference (acceleration): D2(t) = mean(|I_t - 2*I_{t-1} + I_{t-2}|)
+    // Small in smooth motion; spikes sharply under abrupt cuts/insertions or synthetic random noise
     SeriesStats d2;
 
-    // Ivme / Hiz orani: d2.mean / d1.mean
-    // Bagimsiz beyaz gurultude teorik olarak sqrt(3) ~= 1.732'ye yaklasir;
-    // gercek akici harekette belirgin bicimde daha dusuktur
+    // Acceleration / Velocity ratio: d2.mean / d1.mean
+    // Theoretically approaches sqrt(3) ~= 1.732 under independent white noise;
+    // markedly lower during genuine smooth motion
     double d2_to_d1_ratio = 0.0;
 
-    // 3) Parlaklik histogrami L1 farki: sum(|h_t - h_{t-1}|) [0..2]
+    // 3) Luminance histogram L1 distance: sum(|h_t - h_{t-1}|) [0..2]
     SeriesStats hist_l1;
 
-    // 4) Kare ortalama parlaklik (luma) degisimi: |mean(I_t) - mean(I_{t-1})|
+    // 4) Mean frame luminance (luma) change: |mean(I_t) - mean(I_{t-1})|
     SeriesStats luma_diff;
 
-    // 5) D1 zaman serisinin Lag-1 otokorelasyonu (D1(t-1) ile D1(t) arasi Pearson korelasyonu)
-    // Dogal harekette yuksektir; ani kesintide veya rastgele gurultulu donmada duser
+    // 5) Lag-1 autocorrelation of D1 time series (Pearson correlation between D1(t-1) and D1(t))
+    // High in natural motion; drops under abrupt cuts or noisy freezes
     double d1_autocorr_lag1 = 0.0;
 
-    // 6) Konteyner PTS zaman araligi (dt = ts_t - ts_{t-1}) istatistikleri (yalnizca has_pts == true iken)
+    // 6) Container PTS interval (dt = ts_t - ts_{t-1}) statistics (only when has_pts == true)
     SeriesStats dt_stats;
     size_t pts_non_monotonic_count = 0;
 
-    // 7) GOP / I-frame gecis orani: (I-frame D1 ortalamasi) / (P ve B kareleri D1 ortalamasi)
-    // Donmus videolarda P/B farki cok kucuk kalirken her I-frame'de hayalet sicrama olusur
+    // 7) GOP / I-frame transition ratio: (mean I-frame D1) / (mean P and B frame D1)
+    // In frozen videos, P/B differences stay tiny while each I-frame produces a ghost spike
     double iframe_d1_mean = 0.0;
     double pb_d1_mean = 0.0;
     double iframe_diff_ratio = 0.0;
 };
 
-// [2/7] Akan (Streaming) Zamansal Analiz Modulu
-// RAM'de yalnizca son 2 kareyi (I_{t-1}, I_{t-2}) ve son histogrami tutar;
-// tum istatistikler O(1) cevrimici algoritmalarla hesaplanir.
+// [2/7] Streaming Temporal Analysis Module
+// Keeps only the last 2 frames (I_{t-1}, I_{t-2}) and last histogram in RAM;
+// all statistics are computed with O(1) online algorithms.
 class TemporalAnalysisModule : public IFeatureModule {
 public:
     std::string name() const override { return "TemporalAnalysis"; }
@@ -63,10 +63,10 @@ public:
     const TemporalAnalysisFeatures& features() const { return features_; }
 
 private:
-    // 256 kutulu normalize gri tonlama histogrami cikarir (toplami = 1.0)
+    // Computes a 256-bin normalized grayscale histogram (sums to 1.0)
     static cv::Mat computeNormalizedHistogram(const cv::Mat& y_frame);
 
-    // Kayan pencere durumu: yalnizca son 2 kare ve onceki histogram bellekte tutulur
+    // Sliding window state: only the last 2 frames and previous histogram are kept in memory
     cv::Mat prev1_y_;    // I_{t-1}
     cv::Mat prev2_y_;    // I_{t-2}
     cv::Mat prev_hist_;  // h_{t-1}
@@ -74,20 +74,20 @@ private:
     double prev_luma_ = 0.0;
     bool has_prev_luma_ = false;
 
-    // PTS zaman damgasi takibi (yalnizca gercek PTS varsa kullanilir)
+    // PTS timestamp tracking (used only when genuine PTS is present)
     bool has_prev_pts_ = false;
     int64_t prev_pts_ = 0;
     double prev_pts_sec_ = 0.0;
     size_t pts_non_monotonic_count_ = 0;
 
-    // Cevrimici (online) istatistik akimcilari
+    // Online statistics accumulators
     OnlineStats d1_stats_;
     OnlineStats d2_stats_;
     OnlineStats hist_l1_stats_;
     OnlineStats luma_diff_stats_;
     OnlineStats dt_stats_;
 
-    // D1 Lag-1 otokorelasyonu icin O(1) RAM cevrimici toplamlar
+    // O(1) RAM online sums for D1 Lag-1 autocorrelation
     bool has_prev_d1_ = false;
     double prev_d1_ = 0.0;
     size_t ac_count_ = 0;
@@ -97,7 +97,7 @@ private:
     double ac_sum_yy_ = 0.0;
     double ac_sum_xy_ = 0.0;
 
-    // I-frame vs P/B-frame D1 ortalamalari icin sayaclar
+    // Counters for I-frame vs P/B-frame D1 averages
     double iframe_d1_sum_ = 0.0;
     size_t iframe_d1_count_ = 0;
     double pb_d1_sum_ = 0.0;

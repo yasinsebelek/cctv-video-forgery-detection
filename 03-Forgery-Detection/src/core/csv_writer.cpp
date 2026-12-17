@@ -26,7 +26,7 @@ int extractCameraNumber(const std::string& name) {
 }
 
 std::string extractDedupeKey(const std::string& csv_line) {
-    // Ilk 5 sutun: video_group,filename,label,attack_type,subtype
+    // First 5 columns: video_group,filename,label,attack_type,subtype
     size_t commas = 0;
     for (size_t i = 0; i < csv_line.size(); ++i) {
         if (csv_line[i] == ',') {
@@ -78,7 +78,7 @@ std::ofstream openCsvStream(const std::string& out_csv,
 
     std::ofstream csv(out_csv, append_mode ? (std::ios::out | std::ios::app) : std::ios::out);
     if (!csv.is_open()) {
-        throw std::runtime_error("CSV dosyasi yazilamadi: " + out_csv);
+        throw std::runtime_error("Failed to write CSV file: " + out_csv);
     }
     csv << std::fixed << std::setprecision(6);
     return csv;
@@ -91,7 +91,7 @@ void CsvWriter::writeSingle(const std::string& out_csv,
                             const DatasetEntry& entry,
                             const VideoRunResult& result) {
     if (!result.ok) {
-        throw std::runtime_error("Basarisiz analiz sonucu CSV'ye yazilamaz: " + result.error_msg);
+        throw std::runtime_error("Cannot write failed analysis result to CSV: " + result.error_msg);
     }
 
     bool needs_header = true;
@@ -107,7 +107,7 @@ size_t CsvWriter::writeBatch(const std::string& out_csv,
                              const std::vector<DatasetEntry>& entries,
                              const std::vector<VideoRunResult>& results) {
     if (entries.size() != results.size()) {
-        throw std::runtime_error("CSV yaziminda girdi ve sonuc sayilari uyusmuyor");
+        throw std::runtime_error("Input and result counts mismatch during CSV export");
     }
 
     size_t first_ok = results.size();
@@ -118,7 +118,7 @@ size_t CsvWriter::writeBatch(const std::string& out_csv,
         }
     }
     if (first_ok == results.size()) {
-        throw std::runtime_error("Hicbir video basariyla islenemedi, CSV olusturulamadi");
+        throw std::runtime_error("No video was processed successfully; CSV could not be created");
     }
 
     bool needs_header = true;
@@ -142,7 +142,7 @@ size_t CsvWriter::writePerCamera(const std::string& cameras_dir,
                                  const std::vector<DatasetEntry>& entries,
                                  const std::vector<VideoRunResult>& results) {
     if (entries.size() != results.size()) {
-        throw std::runtime_error("CSV yaziminda girdi ve sonuc sayilari uyusmuyor");
+        throw std::runtime_error("Input and result counts mismatch during CSV export");
     }
 
     fs::create_directories(cameras_dir);
@@ -154,7 +154,7 @@ size_t CsvWriter::writePerCamera(const std::string& cameras_dir,
         }
     }
     if (grouped.empty()) {
-        throw std::runtime_error("Hicbir video basariyla islenemedi, kamera CSV'si olusturulamadi");
+        throw std::runtime_error("No video was processed successfully; camera CSV could not be created");
     }
 
     size_t total_written = 0;
@@ -177,7 +177,7 @@ size_t CsvWriter::writePerCamera(const std::string& cameras_dir,
 size_t CsvWriter::mergeCameraCsvs(const std::string& cameras_dir,
                                   const std::string& master_csv) {
     if (!fs::exists(cameras_dir) || !fs::is_directory(cameras_dir)) {
-        throw std::runtime_error("Kamera CSV klasoru bulunamadi: " + cameras_dir);
+        throw std::runtime_error("Camera CSV directory not found: " + cameras_dir);
     }
 
     std::vector<fs::path> files;
@@ -201,7 +201,7 @@ size_t CsvWriter::mergeCameraCsvs(const std::string& cameras_dir,
 
     std::ofstream out(master_csv, std::ios::out);
     if (!out.is_open()) {
-        throw std::runtime_error("Birlesik ana CSV yazilamadi: " + master_csv);
+        throw std::runtime_error("Failed to write merged master CSV: " + master_csv);
     }
 
     bool header_written = false;

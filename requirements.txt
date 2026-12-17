@@ -9,3 +9,6 @@ tqdm>=4.66.0
 
 # Phase 1: Pretrained object occupancy detection (YOLO11n)
 ultralytics>=8.3.0
+
+# Phase 5: Machine Learning forgery detection (Logistic Regression, Random Forest, SVM, Gradient Boosting)
+scikit-learn>=1.5.0

@@ -9,40 +9,40 @@
 
 namespace forgery {
 
-// [6/7] Artik Analizi (Residual Analysis) ozellik sonuclari
-// Her kareden 3x3 medyan filtre ile sahne icerigi cikarilir: R_t = I_t - Median3x3(I_t)
+// [6/7] Residual Analysis feature results
+// Removes scene content from each frame via a 3x3 median filter: R_t = I_t - Median3x3(I_t)
 struct ResidualFeatures {
-    // Gercekten islenen kare sayisi
+    // Number of actually processed frames
     size_t frame_count = 0;
 
-    // 1) Mekansal artik enerjisi: E_t = mean(R_t^2)
-    // Yapay gurultu enjeksiyonunda artar; tam dondurmada video boyunca neredeyse sabit kalir
+    // 1) Spatial residual energy: E_t = mean(R_t^2)
+    // Increases under synthetic noise injection; stays nearly constant throughout a full freeze
     SeriesStats res_energy;
 
-    // 2) Artigin kare ici standart sapmasi: std(R_t)
+    // 2) Per-frame standard deviation of residual: std(R_t)
     SeriesStats res_std;
 
-    // 3) Artigin kare ici sivriligi (excess kurtosis)
-    // Dogal goruntu artigi agir-kuyrukludur (yuksek kurtosis); yapay Gauss gurultusu kurtosis'i dusurur
+    // 3) Per-frame excess kurtosis of residual
+    // Natural image residuals are heavy-tailed (high kurtosis); synthetic Gaussian noise lowers kurtosis
     SeriesStats res_kurtosis;
 
-    // 4) Ardisik kareler arasi artik enerjisi adim degisimi: |E_t - E_{t-1}|
-    // Kismi gurultu ekleme veya baska videodan yama (splicing) sinirinda keskin sicrama yapar
+    // 4) Step change in residual energy between consecutive frames: |E_t - E_{t-1}|
+    // Spikes sharply at partial noise-injection or splicing boundaries
     SeriesStats energy_step;
 
-    // 5) Zamansal artik farki: mean(|R_t - R_{t-1}|)
+    // 5) Temporal residual difference: mean(|R_t - R_{t-1}|)
     SeriesStats temp_res_diff;
 
-    // 6) Ardisik artik haritalari korelasyonu: NCC(R_{t-1}, R_t)
-    // Saf dondurmada ~1.0'a yapismis kalir; yapay bagimsiz gurultude sert duser
+    // 6) Correlation between consecutive residual maps: NCC(R_{t-1}, R_t)
+    // Pinned near ~1.0 in pure freeze; drops sharply under synthetic independent noise
     SeriesStats temp_res_corr;
 
-    // Artik enerjisinin video boyunca degisim katsayisi (std / mean)
+    // Coefficient of variation (std / mean) of residual energy across the video
     double res_energy_cv = 0.0;
 };
 
-// [6/7] Akan (Streaming) Artik Analizi Modulu
-// RAM'de yalnizca bir onceki karenin CV_32F artik haritasini (prev_res_) tutar.
+// [6/7] Streaming Residual Analysis Module
+// Retains only the previous frame's CV_32F residual map (prev_res_) in RAM.
 class ResidualAnalysisModule : public IFeatureModule {
 public:
     std::string name() const override { return "ResidualAnalysis"; }
@@ -55,10 +55,10 @@ public:
     const ResidualFeatures& features() const { return features_; }
 
 private:
-    // Iki CV_32F artik haritasi arasinda Pearson korelasyonu (NCC)
+    // Pearson correlation (NCC) between two CV_32F residual maps
     static double computeResidualNCC(const cv::Mat& r1, const cv::Mat& r2);
 
-    // Kayan pencere: yalnizca son artik matrisi (finalize icinde serbest birakilir)
+    // Sliding window: only the last residual matrix (released in finalize())
     cv::Mat prev_res_;
     int prev_idx_ = -1;
     bool has_prev_energy_ = false;

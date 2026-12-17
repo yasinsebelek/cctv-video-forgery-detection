@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Video Forgery Detection — C++ Technical Architecture and Algorithm Documentation</title>
+<style>
+  @page {
+    size: A4 portrait;
+    margin: 12mm 13mm 14mm 13mm;
+    @bottom-left {
+      content: "Video Forgery Detection (C++17 / FFmpeg / OpenCV) — Technical Documentation";
+      font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+      font-size: 7.5pt;
+      color: #64748b;
+    }
+    @bottom-right {
+      content: "Page " counter(page) " / " counter(pages);
+      font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+      font-size: 7.5pt;
+      color: #64748b;
+    }
+  }
+
+  @page :first {
+    margin-top: 9mm;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Arial Unicode MS", Arial, sans-serif;
+    font-size: 8.6pt;
+    line-height: 1.38;
+    color: #1e293b;
+    margin: 0;
+    padding: 0;
+  }
+
+  /* Cover Banner */
+  .hero {
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 65%, #0d9488 100%);
+    color: #ffffff;
+    padding: 15px 20px 14px 20px;
+    border-radius: 10px;
+    margin-bottom: 10px;
+  }
+  .hero-tag {
+    display: inline-block;
+    background: rgba(255, 255, 255, 0.16);
+    color: #99f6e4;
+    font-size: 7.5pt;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    padding: 3px 9px;
+    border-radius: 999px;
+    margin-bottom: 8px;
+  }
+  .hero h1 {
+    font-size: 19pt;
+    margin: 0 0 6px 0;
+    letter-spacing: -0.3px;
+    line-height: 1.18;
+  }
+  .hero p {
+    margin: 0;
+    font-size: 9.3pt;
+    color: #cbd5e1;
+    max-width: 95%;
+  }
+  .hero-metrics {
+    display: flex;
+    gap: 10px;
+    margin-top: 13px;
+  }
+  .hero-stat {
+    flex: 1;
+    background: rgba(15, 23, 42, 0.45);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 7px;
+    padding: 7px 10px;
+  }
+  .hero-stat .val {
+    font-size: 12pt;
+    font-weight: 800;
+    color: #5eead4;
+  }
+  .hero-stat .lbl {
+    font-size: 7.3pt;
+    color: #cbd5e1;
+  }
+
+  /* Headings */
+  h2 {
+    font-size: 11.4pt;
+    color: #0f172a;
+    border-bottom: 2px solid #0d9488;
+    padding-bottom: 2.5px;
+    margin: 10px 0 6px 0;
+    page-break-after: avoid;
+  }
+  h3 {
+    font-size: 9.4pt;
+    color: #0f4c81;
+    margin: 7px 0 3px 0;
+    page-break-after: avoid;
+  }
+
+  p {
+    margin: 4px 0 6px 0;
+  }
+
+  ul, ol {
+    margin: 4px 0 7px 0;
+    padding-left: 18px;
+  }
+  li {
+    margin-bottom: 2.5px;
+  }
+
+  code {
+    font-family: "SF Mono", Menlo, Monaco, Consolas, monospace;
+    font-size: 8pt;
+    background: #f1f5f9;
+    color: #0f4c81;
+    padding: 1px 4px;
+    border-radius: 3px;
+  }
+
+  pre {
+    font-family: "SF Mono", Menlo, Monaco, Consolas, monospace;
+    font-size: 7.4pt;
+    line-height: 1.32;
+    background: #0f172a;
+    color: #e2e8f0;
+    padding: 7px 10px;
+    border-radius: 6px;
+    margin: 4px 0 6px 0;
+    overflow: hidden;
+    white-space: pre;
+    page-break-inside: avoid;
+  }
+
+  /* Tables */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 4px 0 7px 0;
+    font-size: 8pt;
+    page-break-inside: avoid;
+  }
+  th {
+    background: #0f172a;
+    color: #ffffff;
+    text-align: left;
+    padding: 4.5px 6px;
+    font-weight: 600;
+  }
+  td {
+    padding: 4px 6px;
+    border-bottom: 1px solid #e2e8f0;
+    vertical-align: top;
+  }
+  tr:nth-child(even) td {
+    background: #f8fafc;
+  }
+  .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Cards & Callout Boxes */
+  .card {
+    border: 1px solid #cbd5e1;
+    border-left: 4px solid #0d9488;
+    border-radius: 6px;
+    padding: 7px 10px;
+    margin: 5.5px 0;
+    background: #ffffff;
+    page-break-inside: avoid;
+  }
+  .card-blue {
+    border-left-color: #1d4ed8;
+  }
+  .card-amber {
+    border-left-color: #d97706;
+    background: #fffbeb;
+  }
+  .card-title {
+    font-weight: 700;
+    font-size: 9.4pt;
+    color: #0f172a;
+    margin-bottom: 3px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .badge {
+    font-size: 7.2pt;
+    font-weight: 700;
+    padding: 1.5px 6px;
+    border-radius: 4px;
+    background: #e0f2fe;
+    color: #0369a1;
+  }
+  .badge-teal {
+    background: #ccfbf1;
+    color: #0f766e;
+  }
+  .badge-dark {
+    background: #e2e8f0;
+    color: #334155;
+  }
+
+  .formula {
+    font-family: "SF Mono", Menlo, Consolas, monospace;
+    font-size: 7.9pt;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 4px;
+    padding: 4px 8px;
+    margin: 4px 0 5px 0;
+    color: #0f172a;
+  }
+
+  .grid-2 {
+    display: flex;
+    gap: 10px;
+    page-break-inside: avoid;
+  }
+  .grid-2 > div {
+    flex: 1;
+  }
+
+  .diagram-box {
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #f8fafc;
+    padding: 8px;
+    margin: 7px 0 10px 0;
+    text-align: center;
+    page-break-inside: avoid;
+  }
+  .diagram-caption {
+    font-size: 7.6pt;
+    color: #475569;
+    margin-top: 4px;
+    font-style: italic;
+  }
+
+  .page-break {
+    page-break-before: always;
+  }
+</style>
+</head>
+<body>
+
+<!-- ==================== PAGE 1 ==================== -->
+<div class="hero">
+  <div class="hero-tag">C++17 • FFmpeg • OpenCV 5 • Video Forensics</div>
+  <h1>CCTV Video Forgery Detection System</h1>
+  <p>Technical documentation covering the single-pass streaming architecture, 7 independent forensic feature extraction modules, core classes, functions, and data-driven calibration infrastructure.</p>
+  <div class="hero-metrics">
+    <div class="hero-stat"><div class="val">7 Modules</div><div class="lbl">Independent C++ .h/.cpp analysis classes</div></div>
+    <div class="hero-stat"><div class="val">133 Metrics</div><div class="lbl">Numerical features extracted per video</div></div>
+    <div class="hero-stat"><div class="val">~25 MB RAM</div><div class="lbl">Constant streaming memory on 60s video</div></div>
+    <div class="hero-stat"><div class="val">3 Attack Families</div><div class="lbl">Frame / Region Freeze &amp; Loop</div></div>
+  </div>
+</div>
+
+<h2>1. Technologies, Tools, and Libraries Used</h2>
+<table>
+  <thead>
+    <tr>
+      <th style="width:20%;">Component</th>
+      <th style="width:24%;">Version / Modules</th>
+      <th>Role in the Project</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>C++17 (AppleClang)</strong></td>
+      <td><code>-std=c++17 -O2 -Wall -Wextra</code></td>
+      <td>High-speed pixel processing, <code>std::filesystem</code> scanning, <code>std::thread</code> parallel worker pool, and polymorphic module architecture.</td>
+    </tr>
+    <tr>
+      <td><strong>FFmpeg C API</strong></td>
+      <td><code>libavformat</code>, <code>libavcodec</code>, <code>libavutil</code>, <code>libswscale</code></td>
+      <td>Decodes <code>.mp4</code> files read-only; delivers the raw <code>Y</code> (luminance) plane directly without color-space conversion, along with exact <code>PTS</code> timestamps and <code>I/P/B</code> frame types.</td>
+    </tr>
+    <tr>
+      <td><strong>OpenCV 5.1.0</strong></td>
+      <td>Only <code>core</code>, <code>imgproc</code>, <code>video</code></td>
+      <td>SIMD/NEON-accelerated <code>cv::Mat</code> matrix arithmetic, Gaussian/Median/Box filters, histograms, dense Farneback optical flow, and BLAS matrix multiplication (<code>D * D^T</code>).</td>
+    </tr>
+    <tr>
+      <td><strong>CMake 4.5 + pkg-config</strong></td>
+      <td><code>CMakeLists.txt</code></td>
+      <td>Automatically links FFmpeg and OpenCV dependencies, tracks header changes, and outputs the compiled executable directly to <code>bin/forgery_detector</code>.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>2. Modular Project Directory Structure</h2>
+<div class="grid-2">
+  <div>
+<pre>03-Forgery-Detection/
+├── CMakeLists.txt          # Build configuration
+├── bin/
+│   └── forgery_detector    # Compiled main executable
+├── config/
+│   └── dataset.cfg         # Default dataset root path
+├── results/                # Generated CSV feature tables
+├── include/
+│   ├── core/
+│   │   ├── frame_packet.h  # VideoMeta + FramePacket
+│   │   ├── feature_module.h# IFeatureModule interface
+│   │   ├── video_loader.h  # FFmpeg streaming decoder
+│   │   ├── stats_utils.h   # OnlineStats + StatsUtils
+│   │   └── dataset_scanner.h # 50%/50% group scanner
+│   ├── features/           # 7 independent feature headers (.h)
+│   └── decision/           # Phase 3-4 threshold decision module
+└── src/                    # 1-to-1 .cpp files matching include/</pre>
+  </div>
+  <div>
+    <div class="card">
+      <div class="card-title">6 Core Design Principles</div>
+      <ol>
+        <li><code>VideoLoader</code> produces a self-owning <code>FramePacket</code> for every decoded frame.</li>
+        <li>The same packet is passed sequentially to all analysis modules as <code>const FramePacket&amp;</code>.</li>
+        <li>Modules <strong>never mutate</strong> the packet; access is strictly read-only.</li>
+        <li>Each module retains only the past frames it requires (1, 2, or 8 frames).</li>
+        <li>Old frames are automatically freed from RAM once their <code>cv::Mat</code> reference count drops to 0.</li>
+        <li>At end-of-video, <code>finalize()</code> is invoked on all modules and all retained memory is released.</li>
+      </ol>
+    </div>
+    <div class="card card-amber">
+      <div class="card-title">Why Direct FFmpeg Instead of OpenCV VideoCapture?</div>
+      <p>OpenCV's <code>YUV → BGR → Gray</code> conversion incurs both extra memory overhead and rounding noise. FFmpeg provides <strong>raw luminance (Y) pixels</strong> losslessly via <code>AVFrame->data[0]</code> and exposes forensically critical <code>PTS</code> + <code>I/P/B</code> metadata at zero extra cost.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== PAGE 2 ==================== -->
+<h2>3. System Architecture and Single-Pass Streaming Data Flow</h2>
+<p>Holding all frames of a 60-second 1080p video in RAM requires ~3.7 GB of memory. Instead, our <strong>single-pass streaming</strong> architecture reads the video from disk only once in read-only mode; each frame passes through all 7 modules immediately upon decoding, keeping total memory footprint constant at ~25 MB.</p>
+
+<div class="diagram-box">
+  <svg viewBox="0 0 760 220" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica Neue, Arial, sans-serif">
+    <defs>
+      <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/>
+      </marker>
+      <marker id="arrTeal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#0d9488"/>
+      </marker>
+    </defs>
+
+    <!-- Disk MP4 -->
+    <rect x="8" y="68" width="104" height="72" rx="8" fill="#0f172a"/>
+    <text x="60" y="94" fill="#5eead4" font-size="9.5" font-weight="700" text-anchor="middle">video.mp4</text>
+    <text x="60" y="109" fill="#cbd5e1" font-size="8" text-anchor="middle">Read-only</text>
+    <text x="60" y="122" fill="#cbd5e1" font-size="8" text-anchor="middle">H.264 / H.265</text>
+
+    <!-- Arrow 1 -->
+    <line x1="112" y1="104" x2="142" y2="104" stroke="#334155" stroke-width="2" marker-end="url(#arr)"/>
+
+    <!-- VideoLoader -->
+    <rect x="144" y="46" width="136" height="116" rx="8" fill="#1e3a5f"/>
+    <text x="212" y="68" fill="#ffffff" font-size="10" font-weight="700" text-anchor="middle">VideoLoader</text>
+    <text x="212" y="83" fill="#93c5fd" font-size="8" text-anchor="middle">FFmpeg libavformat</text>
+    <text x="212" y="95" fill="#93c5fd" font-size="8" text-anchor="middle">+ libavcodec (EAGAIN)</text>
+    <rect x="155" y="105" width="114" height="46" rx="5" fill="rgba(255,255,255,0.12)"/>
+    <text x="212" y="121" fill="#5eead4" font-size="8" font-weight="700" text-anchor="middle">extractYPlane()</text>
+    <text x="212" y="134" fill="#e2e8f0" font-size="7.5" text-anchor="middle">Row-by-row memcpy</text>
+    <text x="212" y="145" fill="#e2e8f0" font-size="7.5" text-anchor="middle">av_frame_unref()</text>
+
+    <!-- Arrow 2 -->
+    <line x1="280" y1="104" x2="310" y2="104" stroke="#0d9488" stroke-width="2" marker-end="url(#arrTeal)"/>
+
+    <!-- FramePacket -->
+    <rect x="312" y="54" width="118" height="100" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="2"/>
+    <text x="371" y="73" fill="#0f766e" font-size="9.5" font-weight="700" text-anchor="middle">FramePacket</text>
+    <text x="371" y="88" fill="#334155" font-size="8" text-anchor="middle">index, has_pts, pts</text>
+    <text x="371" y="101" fill="#334155" font-size="8" text-anchor="middle">timestamp_sec</text>
+    <text x="371" y="114" fill="#334155" font-size="8" text-anchor="middle">pict_type ('I'/'P'/'B')</text>
+    <text x="371" y="128" fill="#0f172a" font-size="8" font-weight="700" text-anchor="middle">y_frame (CV_8UC1)</text>
+    <text x="371" y="142" fill="#0d9488" font-size="7.2" text-anchor="middle">const &amp; (Zero-Copy)</text>
+
+    <!-- Fan-out to 7 Modules -->
+    <line x1="430" y1="104" x2="458" y2="104" stroke="#0d9488" stroke-width="2"/>
+    <line x1="458" y1="22" x2="458" y2="196" stroke="#0d9488" stroke-width="1.8"/>
+
+    <!-- 7 Module Boxes -->
+    <g font-size="8" font-weight="600">
+      <line x1="458" y1="22" x2="474" y2="22" stroke="#0d9488" stroke-width="1.5" marker-end="url(#arrTeal)"/>
+      <rect x="476" y="10" width="152" height="22" rx="4" fill="#ffffff" stroke="#94a3b8"/>
+      <text x="484" y="24" fill="#0f172a">1. FrameSimilarity (1 frame)</text>
+
+      <line x1="458" y1="51" x2="474" y2="51" stroke="#0d9488" stroke-width="1.5" marker-end="url(#arrTeal)"/>
+      <rect x="476" y="39" width="152" height="22" rx="4" fill="#ffffff" stroke="#94a3b8"/>
+      <text x="484" y="53" fill="#0f172a">2. TemporalAnalysis (2 fr)</text>
+
+      <line x1="458" y1="80" x2="474" y2="80" stroke="#0d9488" stroke-width="1.5" marker-end="url(#arrTeal)"/>
+      <rect x="476" y="68" width="152" height="22" rx="4" fill="#ffffff" stroke="#94a3b8"/>
+      <text x="484" y="82" fill="#0f172a">3. MotionAnalysis (320px)</text>
+
+      <line x1="458" y1="109" x2="474" y2="109" stroke="#0d9488" stroke-width="1.5" marker-end="url(#arrTeal)"/>
+      <rect x="476" y="97" width="152" height="22" rx="4" fill="#ffffff" stroke="#94a3b8"/>
+      <text x="484" y="111" fill="#0f172a">4. StaticInterval (2 fr+4×4)</text>
+
+      <line x1="458" y1="138" x2="474" y2="138" stroke="#0d9488" stroke-width="1.5" marker-end="url(#arrTeal)"/>
+      <rect x="476" y="126" width="152" height="22" rx="4" fill="#ffffff" stroke="#94a3b8"/>
+      <text x="484" y="140" fill="#0f172a">5. Variogram (8-fr deque)</text>
+
+      <line x1="458" y1="167" x2="474" y2="167" stroke="#0d9488" stroke-width="1.5" marker-end="url(#arrTeal)"/>
+      <rect x="476" y="155" width="152" height="22" rx="4" fill="#ffffff" stroke="#94a3b8"/>
+      <text x="484" y="169" fill="#0f172a">6. ResidualAnalysis (1 float)</text>
+
+      <line x1="458" y1="196" x2="474" y2="196" stroke="#0d9488" stroke-width="1.5" marker-end="url(#arrTeal)"/>
+      <rect x="476" y="184" width="152" height="22" rx="4" fill="#ffffff" stroke="#94a3b8"/>
+      <text x="484" y="198" fill="#0f172a">7. CameraNoise (PRNU sum)</text>
+    </g>
+
+    <!-- Collect into finalize + CSV -->
+    <line x1="628" y1="22" x2="646" y2="22" stroke="#334155" stroke-width="1.3"/>
+    <line x1="628" y1="196" x2="646" y2="196" stroke="#334155" stroke-width="1.3"/>
+    <line x1="646" y1="22" x2="646" y2="196" stroke="#334155" stroke-width="1.5"/>
+    <line x1="646" y1="109" x2="664" y2="109" stroke="#334155" stroke-width="2" marker-end="url(#arr)"/>
+
+    <rect x="666" y="64" width="86" height="90" rx="8" fill="#0f172a"/>
+    <text x="709" y="88" fill="#5eead4" font-size="9" font-weight="700" text-anchor="middle">finalize()</text>
+    <text x="709" y="104" fill="#e2e8f0" font-size="7.8" text-anchor="middle">OnlineStats</text>
+    <text x="709" y="118" fill="#e2e8f0" font-size="7.8" text-anchor="middle">133 Metrics</text>
+    <text x="709" y="135" fill="#fde68a" font-size="8" font-weight="700" text-anchor="middle">CSV / Decision</text>
+  </svg>
+  <div class="diagram-caption">Figure 1: Single-pass FFmpeg → FramePacket → 7 independent IFeatureModule instances → OnlineStats → CSV streaming pipeline.</div>
+</div>
+
+<h2>4. Core Layer (<code>core/</code>) Classes and Key Functions</h2>
+
+<div class="diagram-box">
+  <svg viewBox="0 0 760 150" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica Neue, Arial, sans-serif">
+    <!-- IFeatureModule -->
+    <rect x="265" y="6" width="230" height="58" rx="6" fill="#0f172a"/>
+    <text x="380" y="22" fill="#5eead4" font-size="9.5" font-weight="700" text-anchor="middle">&laquo;interface&raquo; IFeatureModule</text>
+    <text x="380" y="36" fill="#e2e8f0" font-size="7.8" text-anchor="middle">+ init(VideoMeta)  + processFrame(FramePacket)</text>
+    <text x="380" y="49" fill="#e2e8f0" font-size="7.8" text-anchor="middle">+ finalize()  + printSummary()  + exportFeatures()</text>
+
+    <!-- Core helper classes on left and right -->
+    <rect x="10" y="10" width="210" height="50" rx="6" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.5"/>
+    <text x="115" y="26" fill="#1e3a8a" font-size="9" font-weight="700" text-anchor="middle">VideoLoader (FFmpeg)</text>
+    <text x="115" y="40" fill="#334155" font-size="7.6" text-anchor="middle">meta(), nextFrame(), streamAll()</text>
+    <text x="115" y="51" fill="#334155" font-size="7.6" text-anchor="middle">extractYPlane() + EAGAIN/EOF FSM</text>
+
+    <rect x="540" y="10" width="210" height="50" rx="6" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.5"/>
+    <text x="645" y="26" fill="#0f766e" font-size="9" font-weight="700" text-anchor="middle">OnlineStats &amp; StatsUtils</text>
+    <text x="645" y="40" fill="#334155" font-size="7.6" text-anchor="middle">push(val, idx) → Pebay/Welford O(1)</text>
+    <text x="645" y="51" fill="#334155" font-size="7.6" text-anchor="middle">finalize() → SeriesStats (Median/MAD)</text>
+
+    <!-- Inheritance lines -->
+    <line x1="380" y1="64" x2="380" y2="82" stroke="#334155" stroke-width="1.5"/>
+    <line x1="58" y1="82" x2="702" y2="82" stroke="#334155" stroke-width="1.5"/>
+
+    <!-- 7 Concrete classes -->
+    <g font-size="7.4" font-weight="700" text-anchor="middle">
+      <line x1="58" y1="82" x2="58" y2="96" stroke="#334155" stroke-width="1.2"/>
+      <rect x="8" y="96" width="100" height="44" rx="5" fill="#ffffff" stroke="#0d9488"/>
+      <text x="58" y="112" fill="#0f172a">FrameSimilarity</text>
+      <text x="58" y="124" fill="#64748b" font-weight="400">MAE/MSE/PSNR</text>
+      <text x="58" y="134" fill="#64748b" font-weight="400">SSIM/NCC/Loop</text>
+
+      <line x1="165" y1="82" x2="165" y2="96" stroke="#334155" stroke-width="1.2"/>
+      <rect x="115" y="96" width="100" height="44" rx="5" fill="#ffffff" stroke="#0d9488"/>
+      <text x="165" y="112" fill="#0f172a">TemporalAnalysis</text>
+      <text x="165" y="124" fill="#64748b" font-weight="400">D1, D2, D2/D1</text>
+      <text x="165" y="134" fill="#64748b" font-weight="400">Hist, AC1, GOP</text>
+
+      <line x1="272" y1="82" x2="272" y2="96" stroke="#334155" stroke-width="1.2"/>
+      <rect x="222" y="96" width="100" height="44" rx="5" fill="#ffffff" stroke="#0d9488"/>
+      <text x="272" y="112" fill="#0f172a">MotionAnalysis</text>
+      <text x="272" y="124" fill="#64748b" font-weight="400">Farneback Flow</text>
+      <text x="272" y="134" fill="#64748b" font-weight="400">Peak, R, ZeroM</text>
+
+      <line x1="380" y1="82" x2="380" y2="96" stroke="#334155" stroke-width="1.2"/>
+      <rect x="330" y="96" width="100" height="44" rx="5" fill="#ffffff" stroke="#0d9488"/>
+      <text x="380" y="112" fill="#0f172a">StaticInterval</text>
+      <text x="380" y="124" fill="#64748b" font-weight="400">RunTracker 5×5</text>
+      <text x="380" y="134" fill="#64748b" font-weight="400">4×4 Region ROI</text>
+
+      <line x1="487" y1="82" x2="487" y2="96" stroke="#334155" stroke-width="1.2"/>
+      <rect x="437" y="96" width="100" height="44" rx="5" fill="#ffffff" stroke="#0d9488"/>
+      <text x="487" y="112" fill="#0f172a">Variogram</text>
+      <text x="487" y="124" fill="#64748b" font-weight="400">γ_T(1,2,4,8)</text>
+      <text x="487" y="134" fill="#64748b" font-weight="400">γ_S(1,2,4), Slope</text>
+
+      <line x1="595" y1="82" x2="595" y2="96" stroke="#334155" stroke-width="1.2"/>
+      <rect x="545" y="96" width="100" height="44" rx="5" fill="#ffffff" stroke="#0d9488"/>
+      <text x="595" y="112" fill="#0f172a">ResidualAnalysis</text>
+      <text x="595" y="124" fill="#64748b" font-weight="400">3×3 Median R_t</text>
+      <text x="595" y="134" fill="#64748b" font-weight="400">Energy, Corr, Kurt</text>
+
+      <line x1="702" y1="82" x2="702" y2="96" stroke="#334155" stroke-width="1.2"/>
+      <rect x="652" y="96" width="100" height="44" rx="5" fill="#ffffff" stroke="#0d9488"/>
+      <text x="702" y="112" fill="#0f172a">CameraNoise</text>
+      <text x="702" y="124" fill="#64748b" font-weight="400">5×5 Wiener W_t</text>
+      <text x="702" y="134" fill="#64748b" font-weight="400">PRNU, 4×4 CV</text>
+    </g>
+  </svg>
+  <div class="diagram-caption">Figure 2: Core classes and IFeatureModule inheritance hierarchy.</div>
+</div>
+
+<div class="card card-blue">
+  <div class="card-title">VideoLoader &amp; FramePacket <span class="badge">core/video_loader.h/.cpp • core/frame_packet.h</span></div>
+  <ul>
+    <li><strong><code>VideoMeta</code>:</strong> Metadata parsed once when opening a file: <code>width</code>, <code>height</code>, <code>fps</code>, <code>time_base_num/den/sec</code>, <code>duration_sec</code>, and <code>estimated_frames</code> (informational only; no module uses it as a denominator for ratio calculations).</li>
+    <li><strong><code>FramePacket</code>:</strong> Explicit PTS tracking (<code>has_pts</code>, <code>pts</code>), <code>timestamp_sec</code> in seconds, codec picture type (<code>pict_type</code>: <code>I/P/B</code>, <code>is_keyframe</code>), and a contiguous, self-owned <code>cv::Mat y_frame (CV_8UC1)</code>.</li>
+    <li><strong><code>extractYPlane()</code>:</strong> For standard <code>YUV420P/NV12/GRAY8</code> formats, copies <code>AVFrame-&gt;data[0]</code> row-by-row via <code>memcpy</code> while stripping <code>linesize[0]</code> padding bytes, immediately calling <code>av_frame_unref()</code> to guarantee memory safety (zero <em>dangling pointers</em>). Falls back to <code>libswscale</code> for exotic pixel formats.</li>
+    <li><strong><code>nextFrame()</code>:</strong> Safe finite-state machine using <code>has_pending_packet_</code>, <code>eof_reached_</code>, and <code>eof_sent_</code> flags so no packets are dropped on FFmpeg <code>AVERROR(EAGAIN)</code> and EOF decoder flushing is handled cleanly.</li>
+  </ul>
+</div>
+
+<div class="card card-blue">
+  <div class="card-title">OnlineStats &amp; StatsUtils <span class="badge">core/stats_utils.h/.cpp</span></div>
+  <ul>
+    <li><strong><code>OnlineStats::push(value, index)</code>:</strong> Uses the online Pebay/Welford algorithm to compute exact <code>mean</code>, <code>stddev</code>, <code>min/max</code> (+ frame index), <code>min_zscore</code>, <code>max_zscore</code>, <code>skewness</code>, and <code>kurtosis</code> in <strong>O(1) RAM</strong> without accumulating unbounded vectors.</li>
+    <li><strong>Bounded Reservoir (Algorithm R):</strong> Uses a default cap of 65,536 samples for median, <code>IQR</code>, <code>MAD</code>, and <code>robust_zscore</code> (100% exact up to ~36 min @ 30 FPS; bounded to max 512 KB RAM on multi-hour videos).</li>
+  </ul>
+</div>
+
+<div class="card card-blue">
+  <div class="card-title">DatasetScanner &amp; Parallel Runner <span class="badge">core/dataset_scanner.h/.cpp • src/main.cpp</span></div>
+  <ul>
+    <li><strong><code>DatasetScanner::scan()</code>:</strong> Scans <code>video-1 .. video-14</code> folders in numerical order, separates <code>authentic</code> (label <code>0</code>) from attack folders (label <code>1</code>), and performs a <strong>camera-group-level 50%/50% split</strong> (<code>train</code>: <code>video-1..7</code>, <code>test</code>: <code>video-8..14</code>) to prevent data leakage.</li>
+    <li><strong><code>main.cpp</code> Worker Pool:</strong> With <code>--threads N</code>, each worker thread executes its own independent <code>VideoLoader</code> and 7 feature modules, writing results deterministically in order to CSV (with <code>--append</code> support).</li>
+  </ul>
+</div>
+
+<!-- ==================== PAGE 3 ==================== -->
+<h2>5. 7 Forensic Feature Extraction Modules — Algorithms and Functions</h2>
+
+<div class="card">
+  <div class="card-title">[1/7] FrameSimilarityModule — Frame Similarity &amp; Loop Detection <span class="badge badge-teal">30 Metrics • RAM: 1 frame + 1 KB/frame</span></div>
+  <p>In natural video, consecutive frames evolve smoothly; frame deletion/insertion causes sharp drops, whereas freezing and looping produce anomalous repetition.</p>
+  <div class="formula">MAE=mean(|I₁-I₂|) | MSE=mean((I₁-I₂)²) | PSNR=10·log₁₀(255²/MSE) | NCC=(I₁-μ₁)·(I₂-μ₂)/(‖I₁-μ₁‖‖I₂-μ₂‖)</div>
+  <ul>
+    <li><strong><code>computeMAE / computeMSE / computePSNRFromMSE</code>:</strong> Linear, squared, and logarithmic (dB, capped at 100 dB) inter-frame difference metrics. On static CCTV, PSNR std (<code>fs_psnr_std</code>) and min Z-score (<code>fs_psnr_min_z</code>) separate noisy freezes cleanly.</li>
+    <li><strong><code>computeSSIM</code>:</strong> Local luminance, contrast, and structural similarity over an 11×11 Gaussian window (widths &gt; 640px use a temporary 640px copy).</li>
+    <li><strong><code>computeNCC</code>:</strong> Normalized cross-correlation invariant to linear brightness and contrast shifts.</li>
+    <li><strong><code>buildCompactDescriptor</code> &amp; <code>finalize()</code> Loop Detection:</strong> Maps each frame to a 16×16 zero-mean unit vector and compares all pairs via BLAS <code>S = D · Dᵀ</code>. Counting only dynamic (<code>is_dynamic</code>) frames filters empty CCTV scenes, extracting <strong>forward</strong> and <strong>ping-pong</strong> loop lengths.</li>
+  </ul>
+</div>
+
+<div class="card">
+  <div class="card-title">[2/7] TemporalAnalysisModule — Temporal Continuity &amp; GOP Analysis <span class="badge badge-teal">22 Metrics • RAM: Last 2 frames</span></div>
+  <p>Examines velocity, acceleration, luminance histograms, autocorrelation, and H.264 GOP (I/P/B) structure over time.</p>
+  <div class="formula">D₁(t) = mean(|I_t-I_{t-1}|)  |  D₂(t) = mean(|I_t-2·I_{t-1}+I_{t-2}|)  |  White noise: D₂/D₁ → √3 ≈ 1.732</div>
+  <ul>
+    <li><strong>1st &amp; 2nd Difference (<code>D1</code>, <code>D2</code>) &amp; <code>ta_d2_to_d1_ratio</code>:</strong> Smooth motion cancels constant velocity in <code>D2</code>; splices spike <code>kurtosis</code>, while synthetic white-noise freezing drives <code>D₂/D₁</code> to the theoretical <code>1.732</code> and above.</li>
+    <li><strong><code>computeNormalizedHistogram</code>:</strong> Consecutive L1 distance of the 256-bin luminance histogram (<code>sum(|h_t - h_{t-1}|)</code>) and mean luma shift (<code>luma_diff</code>).</li>
+    <li><strong>O(1) Lag-1 Autocorrelation (<code>ta_d1_autocorr_lag1</code>):</strong> Consecutive <code>(D₁(t-1), D₁(t))</code> correlation; high under natural motion (~0.88) and drops sharply under freezing or looping.</li>
+    <li><strong>GOP I-Frame / PB-Frame Ratio (<code>ta_iframe_diff_ratio</code>):</strong> Frozen P/B diffs approach zero while I-frames induce re-encoding jumps — driving this ratio from <code>2.5×</code> up to <code>18× – 325×</code>.</li>
+  </ul>
+</div>
+
+<div class="card">
+  <div class="card-title">[3/7] MotionAnalysisModule — Dense Optical Flow (Farneback) <span class="badge badge-teal">19 Metrics • RAM: 1 small frame (320px)</span></div>
+  <p>Measures coherent physical object motion to counter attacks that inject synthetic noise to fool raw pixel differences.</p>
+  <div class="formula">M(x,y) = √(u² + v²)   |   Directional Coherence R_t = √((Σu)² + (Σv)²) / (Σ√(u² + v²) + ε) ∈ [0, 1]</div>
+  <ul>
+    <li><strong><code>prepareForFlow</code> &amp; <code>cv::calcOpticalFlowFarneback</code>:</strong> Computes a dense <code>(u, v)</code> flow field on a temporary 320px-wide downscaled copy without modifying the original frame.</li>
+    <li><strong><code>flow_mag</code> &amp; <code>flow_peak</code>:</strong> Tracks mean speed and peak pixel velocity (<code>flow_peak</code>) — in <code>region_freezing</code> attacks, objects crossing the frozen boundary spike <code>ma_flow_peak_max</code> up to 6×.</li>
+    <li><strong>Directional Coherence (<code>coherence</code>) &amp; Zero-Motion Ratio (<code>zero_motion_ratio</code>):</strong> Real motion aligns vectors coherently (high <code>R</code>), whereas random synthetic noise vectors cancel out (<code>R → 0</code>) with no active pixels (<code>M &gt; 0.5 px</code>).</li>
+  </ul>
+</div>
+
+<div class="card">
+  <div class="card-title">[4/7] StaticIntervalModule — Static Intervals &amp; 4×4 Regional Freezing <span class="badge badge-teal">18 Metrics • RAM: 2 frames</span></div>
+  <p>Tracks continuous frozen runs (in seconds) across pure and noisy attacks, and splits frames into 4×4 blocks to detect <code>region_freezing</code>.</p>
+  <div class="formula">Strict: raw_mae &lt; 0.05 | Struct (5×5 Gauss): blur_mae &lt; 0.08 | Noise Supp = raw_mae/(blur_mae+0.005)</div>
+  <ul>
+    <li><strong>Dual-Level <code>RunTracker</code>:</strong> Applying <code>5×5</code> Gaussian blur averages out independent synthetic noise while preserving true motion, enabling continuous second-level tracking of <code>noisy freeze</code> runs.</li>
+    <li><strong>4×4 Regional Analysis (<code>BlockAccum</code>):</strong> Accumulates static ratios and noise suppression per cell across all 16 blocks, measuring max-vs-median static contrast (<code>si_region_static_contrast</code>) and noise contrast (<code>si_region_noise_supp_contrast</code>).</li>
+  </ul>
+</div>
+
+<!-- ==================== PAGE 4 ==================== -->
+<div class="card">
+  <div class="card-title">[5/7] VariogramAnalysisModule — Spatio-Temporal Semivariogram <span class="badge badge-teal">13 Metrics • RAM: 8-frame deque</span></div>
+  <p>Rooted in geostatistics, semivariograms measure how pixel-difference variance grows with temporal lag (<code>τ</code>) and spatial offset (<code>h</code>).</p>
+  <div class="formula">γ_T(τ) = 0.5·E[(I_t - I_{t-τ})²], τ ∈ {1,2,4,8}  |  γ_S(h) = 0.25·(E[Δ_x(h)²] + E[Δ_y(h)²]), h ∈ {1,2,4}</div>
+  <ul>
+    <li><strong><code>computeTemporalSemivariance</code> &amp; Log-Log Hurst Slope:</strong> In genuine motion, objects displace further as <code>τ</code> increases, causing <code>γ_T(8) / γ_T(1)</code> to grow rapidly (<code>log_slope &gt; 0</code>). Under synthetic white noise (<em>nugget effect</em>), all lags remain flat (<code>growth ≈ 1.0</code>, <code>log_slope ≈ 0.0</code>).</li>
+    <li><strong><code>computeSpatialSemivariance</code>:</strong> Computes horizontal/vertical semivariance at spatial offsets <code>h = 1, 2, 4</code> every 5 frames, along with the coefficient of variation at <code>h=1</code> (<code>va_spatial_h1_cv</code>).</li>
+  </ul>
+</div>
+
+<div class="card">
+  <div class="card-title">[6/7] ResidualAnalysisModule — High-Frequency Residual Analysis <span class="badge badge-teal">17 Metrics • RAM: 1 float map</span></div>
+  <p>Suppresses scene content to isolate high-frequency residuals from recompression traces, patch edges, and injected noise.</p>
+  <div class="formula">R_t = I_t - MedianBlur₃ₓ₃(I_t)  |  E_t = mean(R_t²)  |  Step = |E_t - E_{t-1}|  |  Corr = NCC(R_{t-1}, R_t)</div>
+  <ul>
+    <li><strong>Median Residual (<code>R_t</code>):</strong> A 3×3 median filter preserves sharp scene edges while cleanly separating fine texture and noise.</li>
+    <li><strong><code>res_energy</code>, <code>res_kurtosis</code> &amp; <code>energy_step</code>:</strong> Natural residuals are heavy-tailed (high kurtosis), whereas synthetic Gaussian noise lowers kurtosis; partial freeze or splice boundaries spike <code>energy_step_max_z</code>.</li>
+    <li><strong><code>computeResidualNCC</code>:</strong> Consecutive residual correlation locks near <code>0.999+</code> in pure freezing and drops under natural motion.</li>
+  </ul>
+</div>
+
+<div class="card">
+  <div class="card-title">[7/7] CameraNoiseModule — Camera Sensor Noise &amp; PRNU Consistency <span class="badge badge-teal">14 Metrics • RAM: 2 float maps</span></div>
+  <p>Every camera sensor has a unique microscopic PRNU fingerprint whose temporal consistency is tracked on the full-resolution raw <code>Y</code> channel.</p>
+  <div class="formula">W_t=(1-gain)(I_t-μ₅ₓ₅), gain=max(0,σ²_loc-σ²_n)/max(σ²_loc,σ²_n) | Persist=E[(mean W_t)²]/mean(E[W_t²])</div>
+  <ul>
+    <li><strong><code>extractWienerNoise</code>:</strong> A 5×5 adaptive Wiener filter (two <code>boxFilter</code> passes) suppresses scene edges to isolate sensor noise <code>W_t</code>.</li>
+    <li><strong>Streaming PRNU (<code>prnu_sum_</code>) &amp; <code>computeNoiseNCC</code>:</strong> Accumulates noise into one <code>CV_32F</code> matrix; after 25-frame warm-up, tracks correlation with the running fingerprint (<code>cn_prnu_corr</code>) and consecutive noise (<code>cn_consec_corr</code>).</li>
+    <li><strong><code>computeSpatialBlockCV</code> &amp; PRNU Persistence (<code>cn_prnu_persistence_ratio</code>):</strong> Evaluates 4×4 spatial noise balance. Persistence approaches <code>~1.0</code> in pure freeze, <code>~1/N</code> in random white noise, and an intermediate value in authentic static CCTV.</li>
+  </ul>
+</div>
+
+<h2>6. Module × Attack Family and Resource Summary</h2>
+<table>
+  <thead>
+    <tr>
+      <th>#</th>
+      <th>Module Class</th>
+      <th class="num">Metrics</th>
+      <th>Memory Window</th>
+      <th>Primary Manipulations Detected</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>1</td><td><code>FrameSimilarityModule</code></td><td class="num">30</td><td>1 fr + 16×16</td><td>Frame drop/insert, pure/noisy freeze, <strong>forward &amp; ping-pong loop</strong></td></tr>
+    <tr><td>2</td><td><code>TemporalAnalysisModule</code></td><td class="num">22</td><td>2 fr + hist</td><td>GOP/I-frame spikes, white noise (<code>D2/D1</code>), temporal breaks</td></tr>
+    <tr><td>3</td><td><code>MotionAnalysisModule</code></td><td class="num">19</td><td>1 fr (320px)</td><td><strong>Noisy freeze</strong> (noise-resilient), <strong>region freeze</strong> peak speed</td></tr>
+    <tr><td>4</td><td><code>StaticIntervalModule</code></td><td class="num">18</td><td>2 fr (raw+5×5)</td><td>Continuous pure/noisy freeze runs, <strong>4×4 regional freezing</strong></td></tr>
+    <tr><td>5</td><td><code>VariogramAnalysisModule</code></td><td class="num">13</td><td>8-fr <code>deque</code></td><td>Temporal nugget effect (synthetic noise vs. motion), texture breaks</td></tr>
+    <tr><td>6</td><td><code>ResidualAnalysisModule</code></td><td class="num">17</td><td>1 <code>CV_32F</code> map</td><td>Recompression traces, noise-injection edges, frozen high freqs</td></tr>
+    <tr><td>7</td><td><code>CameraNoiseModule</code></td><td class="num">14</td><td>2 <code>CV_32F</code> maps</td><td>PRNU fingerprint break, pure freeze persistence, 4×4 imbalance</td></tr>
+  </tbody>
+</table>
+
+<!-- ==================== PAGE 5 ==================== -->
+<div class="page-break"></div>
+<h2>7. Preliminary Experimental Findings on First 4 Cameras (52 Videos)</h2>
+<p>Univariate ROC-AUC discrimination performance of the 133 extracted features across the first 4 multi-resolution CCTV cameras (<code>video-1</code>: 720×560, <code>video-2</code>: 1280×660, <code>video-3</code>: 1920×1066, <code>video-4</code>: 1280×692 — 4 authentic + 48 forged videos total):</p>
+
+<div class="grid-2">
+  <div>
+    <h3>Top Features by Attack Family</h3>
+    <table>
+      <thead>
+        <tr><th>Attack Family (16 videos)</th><th>Champion Features</th><th class="num">AUC</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>frame_freezing</code></td><td><code>ta_d2_kurtosis (+)</code>, <code>ma_coherence_max (-)</code>, <code>ma_flow_jump_mean (-)</code></td><td class="num"><strong>1.000</strong></td></tr>
+        <tr><td><code>region_freezing</code></td><td><code>fs_psnr_std (-)</code>, <code>ma_coherence_mean (-)</code></td><td class="num"><strong>1.000</strong></td></tr>
+        <tr><td><code>temporal_looping</code></td><td><code>fs_psnr_std (-)</code>, <code>fs_psnr_min_z (+)</code>, <code>ma_coherence_mean (-)</code></td><td class="num"><strong>1.000</strong></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div>
+    <h3>Top 6 Standalone Features Across All 52 Videos</h3>
+    <table>
+      <thead>
+        <tr><th>Feature</th><th>Direction</th><th class="num">ROC-AUC</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>ma_coherence_max</code></td><td>Lower = Forged</td><td class="num"><strong>0.953</strong></td></tr>
+        <tr><td><code>fs_ncc_mean</code></td><td>Higher = Forged</td><td class="num"><strong>0.938</strong></td></tr>
+        <tr><td><code>ma_coherence_mean</code></td><td>Lower = Forged</td><td class="num"><strong>0.927</strong></td></tr>
+        <tr><td><code>ma_flow_jump_mean</code></td><td>Lower = Forged</td><td class="num"><strong>0.927</strong></td></tr>
+        <tr><td><code>fs_psnr_min_z</code></td><td>Higher = Forged</td><td class="num"><strong>0.922</strong></td></tr>
+        <tr><td><code>fs_psnr_std</code></td><td>Lower = Forged</td><td class="num"><strong>0.917</strong></td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<h2>8. Experimental Methodology: Calibration (50%) → Blind Test (50%)</h2>
+<div class="diagram-box">
+  <svg viewBox="0 0 760 118" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica Neue, Arial, sans-serif">
+    <defs>
+      <marker id="arr2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/>
+      </marker>
+    </defs>
+
+    <rect x="8" y="16" width="166" height="86" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.8"/>
+    <text x="91" y="36" fill="#1e3a8a" font-size="9.2" font-weight="700" text-anchor="middle">1. Calibration (50%)</text>
+    <text x="91" y="53" fill="#334155" font-size="8" text-anchor="middle">video-1 .. video-7</text>
+    <text x="91" y="67" fill="#334155" font-size="8" text-anchor="middle">91 videos (7 auth + 84 forged)</text>
+    <text x="91" y="84" fill="#1d4ed8" font-size="7.6" font-weight="700" text-anchor="middle">→ train_features.csv</text>
+
+    <line x1="174" y1="59" x2="200" y2="59" stroke="#334155" stroke-width="2" marker-end="url(#arr2)"/>
+
+    <rect x="202" y="16" width="168" height="86" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.8"/>
+    <text x="286" y="36" fill="#0f766e" font-size="9.2" font-weight="700" text-anchor="middle">2. Mathematical Selection</text>
+    <text x="286" y="53" fill="#334155" font-size="8" text-anchor="middle">133 candidates → ~8–12 best</text>
+    <text x="286" y="67" fill="#334155" font-size="8" text-anchor="middle">ROC-AUC, Youden J, weights</text>
+    <text x="286" y="84" fill="#0f766e" font-size="7.6" font-weight="700" text-anchor="middle">→ config/thresholds.cfg</text>
+
+    <line x1="370" y1="59" x2="396" y2="59" stroke="#334155" stroke-width="2" marker-end="url(#arr2)"/>
+
+    <rect x="398" y="16" width="168" height="86" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.8"/>
+    <text x="482" y="36" fill="#92400e" font-size="9.2" font-weight="700" text-anchor="middle">3. Blind Test (50%)</text>
+    <text x="482" y="53" fill="#334155" font-size="8" text-anchor="middle">video-8 .. video-14</text>
+    <text x="482" y="67" fill="#334155" font-size="8" text-anchor="middle">91 strictly unseen videos</text>
+    <text x="482" y="84" fill="#b45309" font-size="7.6" font-weight="700" text-anchor="middle">Thresholds FROZEN</text>
+
+    <line x1="566" y1="59" x2="592" y2="59" stroke="#334155" stroke-width="2" marker-end="url(#arr2)"/>
+
+    <rect x="594" y="16" width="158" height="86" rx="8" fill="#0f172a"/>
+    <text x="673" y="36" fill="#5eead4" font-size="9.2" font-weight="700" text-anchor="middle">4. Evaluation</text>
+    <text x="673" y="53" fill="#e2e8f0" font-size="8" text-anchor="middle">Confusion Matrix</text>
+    <text x="673" y="67" fill="#e2e8f0" font-size="8" text-anchor="middle">Accuracy / Precision</text>
+    <text x="673" y="81" fill="#e2e8f0" font-size="8" text-anchor="middle">Recall / F1-Score</text>
+  </svg>
+  <div class="diagram-caption">Figure 3: Camera-group-disjoint calibration and blind testing protocol preventing data leakage.</div>
+</div>
+
+<h2>9. Build and Execution (CLI) Command Reference</h2>
+<pre># 1. Build the project (output: bin/forgery_detector)
+cmake --build build -j4
+
+# 2. Analyze a single video in detail across all 7 modules
+./bin/forgery_detector /path/to/video.mp4
+
+# 3. Extract a single camera group (13 videos) to CSV (dynamic --group)
+./bin/forgery_detector --group video-1 --out results/video-1.csv --threads 2
+
+# 4. Append the next group to an existing CSV file (--append)
+./bin/forgery_detector --group video-2 --out results/train_features.csv --append --threads 2
+
+# 5. Batch-extract the first 50% calibration (video-1..7) or second 50% blind test (video-8..14)
+./bin/forgery_detector --split train --out results/train_features.csv --threads 4
+./bin/forgery_detector --split test  --out results/test_features.csv  --threads 4</pre>
+
+</body>
+</html>

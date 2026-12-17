@@ -1,0 +1,1355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>04-Decision-Engine — Comprehensive Module, Performance, and Error Analysis Report</title>
+<style>
+  @page {
+    size: A4 portrait;
+    margin: 13mm 14mm 14mm 14mm;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: #1e293b;
+    font-size: 8.8pt;
+    line-height: 1.44;
+    background: #ffffff;
+  }
+  .cover-banner {
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
+    color: #ffffff;
+    padding: 15px 18px;
+    border-radius: 8px;
+    margin-bottom: 12px;
+  }
+  .cover-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .cover-banner h1 { font-size: 14.2pt; font-weight: 700; margin-bottom: 3px; }
+  .cover-banner .sub { font-size: 8.5pt; color: #cbd5e1; }
+  .cover-meta { text-align: right; font-size: 7.9pt; color: #e2e8f0; white-space: nowrap; line-height: 1.48; }
+
+  .module-banner {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #f1f5f9;
+    border-left: 5px solid #1e3a5f;
+    padding: 8px 12px;
+    border-radius: 0 6px 6px 0;
+    margin: 0 0 9px 0;
+  }
+  .module-banner.m1 { border-left-color: #dc2626; background: #fef2f2; }
+  .module-banner.m2 { border-left-color: #059669; background: #ecfdf5; }
+  .module-banner.m3 { border-left-color: #2563eb; background: #eff6ff; }
+  .module-banner.m4 { border-left-color: #7c3aed; background: #f5f3ff; }
+  .module-banner.m5 { border-left-color: #0f172a; background: #f1f5f9; }
+  .module-banner.m6 { border-left-color: #b45309; background: #fffbeb; }
+  .mod-tag {
+    font-size: 7.5pt;
+    font-weight: 800;
+    color: #ffffff;
+    background: #1e3a5f;
+    padding: 3px 7px;
+    border-radius: 4px;
+    white-space: nowrap;
+  }
+  .m1 .mod-tag { background: #dc2626; }
+  .m2 .mod-tag { background: #059669; }
+  .m3 .mod-tag { background: #2563eb; }
+  .m4 .mod-tag { background: #7c3aed; }
+  .m5 .mod-tag { background: #0f172a; }
+  .m6 .mod-tag { background: #b45309; }
+  .mod-title { font-size: 11pt; font-weight: 700; color: #0f172a; }
+  .mod-desc  { font-size: 8pt; color: #475569; margin-top: 1px; }
+
+  h2 {
+    font-size: 10pt;
+    font-weight: 700;
+    color: #0f172a;
+    border-bottom: 1.5px solid #cbd5e1;
+    padding-bottom: 2.5px;
+    margin: 10px 0 6px 0;
+  }
+  h3 { font-size: 9pt; font-weight: 700; color: #1e3a5f; margin: 7px 0 4px 0; }
+  p { margin-bottom: 6px; color: #334155; }
+
+  .flow-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 7px;
+    margin-bottom: 11px;
+  }
+  .flow-card {
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 7px 8px;
+    background: #f8fafc;
+    font-size: 7.6pt;
+  }
+  .flow-card strong { display: block; font-size: 8pt; color: #0f172a; margin-bottom: 2px; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 8px;
+    font-size: 7.8pt;
+  }
+  th {
+    background: #1e3a5f;
+    color: #ffffff;
+    font-weight: 600;
+    text-align: left;
+    padding: 4.8px 5.5px;
+    border: 1px solid #1e3a5f;
+  }
+  td {
+    padding: 4px 5.5px;
+    border: 1px solid #cbd5e1;
+    vertical-align: middle;
+  }
+  tr:nth-child(even) td { background: #f8fafc; }
+  tr.row-win td { background: #ecfdf5 !important; font-weight: 600; }
+  tr.row-bad td { background: #fef2f2 !important; }
+  tr.row-hl td  { background: #eff6ff !important; font-weight: 600; }
+  tr.row-warn td { background: #fffbeb !important; }
+
+  .compact-tbl td, .compact-tbl th { padding: 2.5px 4.5px; font-size: 7.2pt; }
+  .num { text-align: center; white-space: nowrap; }
+  .code {
+    font-family: "SF Mono", Menlo, Consolas, monospace;
+    font-size: 7.2pt;
+    background: #f1f5f9;
+    padding: 1px 3.5px;
+    border-radius: 3px;
+    color: #0f172a;
+  }
+  .badge {
+    display: inline-block;
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-size: 6.8pt;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .b-ok   { background: #dcfce7; color: #166534; }
+  .b-fp   { background: #fee2e2; color: #991b1b; }
+  .b-warn { background: #fef3c7; color: #92400e; }
+  .b-info { background: #dbeafe; color: #1e40af; }
+
+  .chart-box {
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    padding: 9px 11px 6px 11px;
+    background: #ffffff;
+    margin: 7px 0 9px 0;
+    break-inside: avoid;
+  }
+  .chart-title { font-size: 8.5pt; font-weight: 700; color: #0f172a; margin-bottom: 5px; }
+
+  .callout {
+    background: #f8fafc;
+    border-left: 3.5px solid #1e3a5f;
+    padding: 7px 10px;
+    border-radius: 0 5px 5px 0;
+    margin: 6px 0 8px 0;
+    font-size: 8.1pt;
+  }
+  .callout.green { background: #ecfdf5; border-left-color: #059669; }
+  .callout.red   { background: #fef2f2; border-left-color: #dc2626; }
+  .callout.blue  { background: #eff6ff; border-left-color: #2563eb; }
+  .callout.amber { background: #fffbeb; border-left-color: #d97706; }
+
+  .two-col {
+    display: grid;
+    grid-template-columns: 1.12fr 0.88fr;
+    gap: 10px;
+    align-items: start;
+    break-inside: avoid;
+  }
+  .two-col-eq {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    align-items: start;
+    break-inside: avoid;
+  }
+  .cm-table td, .cm-table th { text-align: center; padding: 5px; }
+  .cm-good { background: #dcfce7 !important; color: #166534; font-weight: 700; }
+  .cm-zero { background: #ecfdf5 !important; color: #047857; font-weight: 700; }
+  .cm-warn { background: #fef3c7 !important; color: #92400e; font-weight: 700; }
+
+  ul { padding-left: 15px; margin-bottom: 5px; }
+  li { margin-bottom: 3.5px; color: #334155; font-size: 8.2pt; }
+
+  .page-break { page-break-before: always; break-before: page; }
+  .page-foot {
+    margin-top: 8px;
+    padding-top: 5px;
+    border-top: 1px solid #e2e8f0;
+    font-size: 7.2pt;
+    color: #64748b;
+    display: flex;
+    justify-content: space-between;
+  }
+</style>
+</head>
+<body>
+
+<!-- ==================== PAGE 1: OVERVIEW & MODULE 01 ==================== -->
+<div class="cover-banner">
+  <div class="cover-top">
+    <div>
+      <h1>04-Decision-Engine — Modular Decision Tree &amp; Error Analysis Report</h1>
+      <div class="sub">CCTV Video Forgery Detection: Step-by-Step Module Evaluation, Cross-Validation, and Deep Error Autopsy</div>
+    </div>
+    <div class="cover-meta">
+      <div><strong>Date:</strong> Dec 3, 2026</div>
+      <div><strong>Dataset:</strong> 25 Cameras / 321 Videos</div>
+      <div><strong>Input:</strong> 7 Forensic Modules / 133 Features</div>
+    </div>
+  </div>
+</div>
+
+<div class="flow-grid">
+  <div class="flow-card">
+    <strong>1. Module 01 (Baseline)</strong>
+    First manually tuned 8-branch tree from 7 cameras → error autopsy on 18 blind cameras.
+  </div>
+  <div class="flow-card">
+    <strong>2. Module 02 (Adaptive)</strong>
+    Refined 8 branches + √(20/N) auto-thresholds → progressive 7→13 camera scaling.
+  </div>
+  <div class="flow-card">
+    <strong>3. Module 03 (25-Fold)</strong>
+    Leave-One-Camera-Out CV (24→1 × 25 folds) → individual scorecard per camera.
+  </div>
+  <div class="flow-card">
+    <strong>4. Module 04 (5-Fold)</strong>
+    Camera-Disjoint 5-Fold Group CV (20→5 × 5 folds) → multi-unseen camera stress test.
+  </div>
+</div>
+
+<div class="module-banner m1">
+  <span class="mod-tag">MODULE 01</span>
+  <div>
+    <div class="mod-title">Initial Experiment — Manually Calibrated 8-Branch Rule Tree (<code>01_baseline_rule_tree</code>)</div>
+    <div class="mod-desc">Blind evaluation on 18 unseen cameras using fixed thresholds manually calibrated on the original 7 training cameras (v1, 5, 9, 16, 17, 18, 24)</div>
+  </div>
+</div>
+
+<p>
+  <strong>Overview:</strong> This represents the initial version of the decision engine. Eight rules were manually selected by inspecting authentic (7) and forged (84) videos across the 7 training cameras. While it initially appeared very strong on the training set — achieving <strong>100.0% Specificity (0 FP)</strong> and <strong>89.29% Balanced Accuracy</strong> — when evaluated on 18 strictly unseen cameras it produced <strong>15 false positives (FP)</strong> out of 18 authentic videos.
+</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Evaluation Set</th>
+      <th class="num">Videos</th>
+      <th class="num">TN / FP</th>
+      <th class="num">TP / FN</th>
+      <th class="num">Spec (Auth)</th>
+      <th class="num">Rec (Forged)</th>
+      <th class="num">BalAcc</th>
+      <th class="num">Prec / F1</th>
+      <th class="num">FF / TL / RF (%)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Original 7 Training Cameras</td>
+      <td class="num">91</td>
+      <td class="num">7 / 0</td>
+      <td class="num">66 / 18</td>
+      <td class="num"><strong>100.00%</strong></td>
+      <td class="num">78.57%</td>
+      <td class="num">89.29%</td>
+      <td class="num">100.0% / 88.0%</td>
+      <td class="num">92.9 / 85.7 / 57.1</td>
+    </tr>
+    <tr class="row-bad">
+      <td><strong>Strictly Unseen 18 Blind Test Cameras</strong></td>
+      <td class="num">230</td>
+      <td class="num"><strong>3 / 15</strong></td>
+      <td class="num">200 / 12</td>
+      <td class="num"><strong>16.67%</strong></td>
+      <td class="num">94.34%</td>
+      <td class="num"><strong>55.50%</strong></td>
+      <td class="num">93.0% / 93.7%</td>
+      <td class="num">97.2 / 94.1 / 91.7</td>
+    </tr>
+    <tr>
+      <td>All 25 Cameras Overall Total</td>
+      <td class="num">321</td>
+      <td class="num">10 / 15</td>
+      <td class="num">266 / 30</td>
+      <td class="num">40.00%</td>
+      <td class="num">89.86%</td>
+      <td class="num">64.93%</td>
+      <td class="num">94.7% / 92.2%</td>
+      <td class="num">96.0 / 91.7 / 82.0</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="chart-box">
+  <div class="chart-title">Figure 1 — Module 01 Per-Branch False Positive (FP) Autopsy (Trigger Count Across 18 Authentic Blind Test Cameras)</div>
+  <svg viewBox="0 0 680 182" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" style="display:block;">
+    <!-- Plot area x=250..620 (width 370 = 12 FP -> 30.83px per FP) -->
+    <g stroke="#e2e8f0" stroke-width="1">
+      <line x1="250" y1="12" x2="250" y2="160" stroke="#94a3b8"/>
+      <line x1="311.7" y1="12" x2="311.7" y2="160"/>
+      <line x1="373.3" y1="12" x2="373.3" y2="160"/>
+      <line x1="435.0" y1="12" x2="435.0" y2="160"/>
+      <line x1="496.7" y1="12" x2="496.7" y2="160"/>
+      <line x1="558.3" y1="12" x2="558.3" y2="160"/>
+      <line x1="620.0" y1="12" x2="620.0" y2="160"/>
+    </g>
+    <g font-size="8" fill="#64748b" text-anchor="middle">
+      <text x="250" y="173">0 FP</text><text x="311.7" y="173">2</text><text x="373.3" y="173">4</text>
+      <text x="435.0" y="173">6</text><text x="496.7" y="173">8</text><text x="558.3" y="173">10</text><text x="620" y="173">12</text>
+    </g>
+
+    <!-- 8 horizontal bars, y spacing 18px starting at y=16 -->
+    <g font-size="8.2" fill="#1e293b" text-anchor="end">
+      <text x="242" y="27">Branch 2 — cn_consec_corr_min_z &gt;= 8.57</text>
+      <text x="242" y="45">Branch 6 — ta_iframe_diff_ratio &gt;= 5.70</text>
+      <text x="242" y="63">Branch 3 — ra_temp_corr_min_z &gt;= 9.48</text>
+      <text x="242" y="81">Branch 5 — ma_coherence_mean &lt;= 0.154</text>
+      <text x="242" y="99">Branch 7 — si_region_struct &amp; contrast</text>
+      <text x="242" y="117">Branch 8 — ssim &amp; cn_corr &amp; coherence</text>
+      <text x="242" y="135">Branch 1 — si_longest_strict_sec &gt;= 2.00</text>
+      <text x="242" y="153">Branch 4 — cn_std &lt;= 0.0156 &amp; ssim</text>
+    </g>
+
+    <!-- Bars -->
+    <rect x="250" y="17"  width="308.3" height="12" fill="#dc2626" rx="2"/>
+    <rect x="250" y="35"  width="215.8" height="12" fill="#dc2626" rx="2"/>
+    <rect x="250" y="53"  width="185.0" height="12" fill="#ef4444" rx="2"/>
+    <rect x="250" y="71"  width="30.8"  height="12" fill="#f59e0b" rx="2"/>
+    <rect x="250" y="89"  width="30.8"  height="12" fill="#f59e0b" rx="2"/>
+    <rect x="250" y="107" width="30.8"  height="12" fill="#f59e0b" rx="2"/>
+    <rect x="250" y="125" width="4"     height="12" fill="#059669" rx="1"/>
+    <rect x="250" y="143" width="4"     height="12" fill="#059669" rx="1"/>
+
+    <!-- Value labels -->
+    <g font-size="8" font-weight="700">
+      <text x="564" y="26.5" fill="#991b1b">10 / 18 FP (REMOVED)</text>
+      <text x="472" y="44.5" fill="#991b1b">7 / 18 FP (REMOVED)</text>
+      <text x="441" y="62.5" fill="#b91c1c">6 / 18 FP (REMOVED)</text>
+      <text x="287" y="80.5" fill="#92400e">1 / 18 FP (Kept → Automated)</text>
+      <text x="287" y="98.5" fill="#92400e">1 / 18 FP (Replaced)</text>
+      <text x="287" y="116.5" fill="#92400e">1 / 18 FP (Replaced)</text>
+      <text x="260" y="134.5" fill="#047857">0 / 18 FP (Robust — Kept)</text>
+      <text x="260" y="152.5" fill="#047857">0 / 18 FP (Robust — Simplified)</text>
+    </g>
+  </svg>
+</div>
+
+<div class="callout red">
+  <strong>Module 01 Takeaway:</strong> Within an 1,800-frame authentic CCTV clip, a single sudden vehicle entry, lighting/IR shift, or H.264/H.265 keyframe refresh caused single-frame Z-scores (<span class="code">Branch 2, Branch 3</span>) and the encoder-dependent I-Frame ratio (<span class="code">Branch 6</span>) to spike dramatically. These 3 branches alone generated nearly all false alarms and caused severe overfitting to the 7 training cameras.
+</div>
+
+<div class="page-foot">
+  <span>04-Decision-Engine — Comprehensive Report</span>
+  <span>Page 1 / 8 — Module 01 (Baseline)</span>
+</div>
+
+<!-- ==================== PAGE 2: MODULE 02 ==================== -->
+<div class="page-break"></div>
+
+<div class="module-banner m2">
+  <span class="mod-tag">MODULE 02</span>
+  <div>
+    <div class="mod-title">Refined 8-Branch Adaptive Rule Tree &amp; Progressive Data Scaling (<code>02_adaptive_rule_tree</code>)</div>
+    <div class="mod-desc">Removed the 3 fragile branches; automatic authentic-only calibration with √(20/N) safety margin and 7→13 camera learning curve</div>
+  </div>
+</div>
+
+<p>
+  <strong>Overview:</strong> The single-frame Z-scores and I-Frame ratio identified in the Module 01 autopsy were completely eliminated and replaced with <strong>8 video-level, camera-agnostic branches</strong> drawn from 5 forensic modules (<span class="code">fs_ncc_mean</span>, <span class="code">fs_near_dup_ratio</span>, <span class="code">ma_coherence_std</span>, <span class="code">ma_coherence_mean</span>, <span class="code">va_temp_lag1_mean</span>, <span class="code">si_longest_strict_sec</span>, <span class="code">si_longest_struct_ratio</span>, <span class="code">cn_consec_corr_std</span>). This module operates in a <strong>One-Class</strong> regime: during training it inspects <strong>only authentic videos</strong> to compute boundary-aware, sample-size-adaptive thresholds scaled by <span class="code">√(20/N)</span>. The calibration set was expanded step-by-step from 7 to 13 cameras, retraining from scratch at every step.
+</p>
+
+<h2>Module 02 — 7-Step Progressive Scaling Results (<code>learning_curve.csv</code>)</h2>
+<table class="compact-tbl">
+  <thead>
+    <tr>
+      <th class="num">Step</th>
+      <th>Added</th>
+      <th class="num">Train</th>
+      <th class="num">Blind Test</th>
+      <th class="num">Margin</th>
+      <th class="num">Test Spec (Auth)</th>
+      <th class="num">Test Rec</th>
+      <th class="num">BalAcc</th>
+      <th class="num">F1</th>
+      <th class="num">FF / TL / RF (%)</th>
+      <th>FP Cameras</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td class="num"><strong>#1</strong></td><td>base (7c)</td><td class="num">7c/91v</td><td class="num">18c/230v</td><td class="num">×1.69</td><td class="num">77.78% (14/18)</td><td class="num">82.08%</td><td class="num"><strong>79.93%</strong></td><td class="num">89.23%</td><td class="num">94.4 / 88.2 / 63.9</td><td>v2, v3, v4, v21</td></tr>
+    <tr><td class="num"><strong>#2</strong></td><td>+video-2</td><td class="num">8c/104v</td><td class="num">17c/217v</td><td class="num">×1.58</td><td class="num">94.12% (16/17)</td><td class="num">75.50%</td><td class="num"><strong>84.81%</strong></td><td class="num">85.80%</td><td class="num">92.7 / 84.4 / 50.0</td><td>v23</td></tr>
+    <tr><td class="num"><strong>#3</strong></td><td>+video-25</td><td class="num">9c/117v</td><td class="num">16c/204v</td><td class="num">×1.49</td><td class="num">93.75% (15/16)</td><td class="num">77.66%</td><td class="num"><strong>85.70%</strong></td><td class="num">87.16%</td><td class="num">93.8 / 86.7 / 53.1</td><td>v11 (6 FPS)</td></tr>
+    <tr><td class="num"><strong>#4</strong></td><td>+video-19</td><td class="num">10c/126v</td><td class="num">15c/195v</td><td class="num">×1.41</td><td class="num">93.33% (14/15)</td><td class="num">79.44%</td><td class="num"><strong>86.39%</strong></td><td class="num">88.27%</td><td class="num">95.0 / 86.7 / 56.7</td><td>v11 (6 FPS)</td></tr>
+    <tr><td class="num"><strong>#5</strong></td><td>+video-11</td><td class="num">11c/139v</td><td class="num">14c/182v</td><td class="num">×1.35</td><td class="num"><strong>100.00% (14/14)</strong></td><td class="num">77.98%</td><td class="num"><strong>88.99%</strong></td><td class="num">87.63%</td><td class="num">94.6 / 85.7 / 53.6</td><td>None (0 FP)</td></tr>
+    <tr><td class="num"><strong>#6</strong></td><td>+video-20</td><td class="num">12c/152v</td><td class="num">13c/169v</td><td class="num">×1.29</td><td class="num"><strong>100.00% (13/13)</strong></td><td class="num">80.77%</td><td class="num"><strong>90.38%</strong></td><td class="num">89.36%</td><td class="num">96.2 / 88.5 / 57.7</td><td>None (0 FP)</td></tr>
+    <tr class="row-win"><td class="num">#7</td><td>+video-10</td><td class="num">13c/165v</td><td class="num">12c/156v</td><td class="num">×1.24</td><td class="num">100.00% (12/12)</td><td class="num">84.03%</td><td class="num">92.01%</td><td class="num">91.32%</td><td class="num">95.8 / 91.7 / 64.6</td><td>None (0 FP)</td></tr>
+  </tbody>
+</table>
+
+<div class="chart-box" style="margin:5px 0 7px 0; padding:7px 10px 4px 10px;">
+  <div class="chart-title">Figure 2 — Module 02 Learning Curve (Blind Test Performance % as Calibration Cameras Scale from 7 → 13)</div>
+  <svg viewBox="0 0 680 185" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" style="display:block;">
+    <!-- Y: 50%..100% -> y = 144 - (v-50)*2.24 -->
+    <g stroke="#e2e8f0" stroke-width="1">
+      <line x1="50" y1="32"   x2="650" y2="32" />
+      <line x1="50" y1="54.4" x2="650" y2="54.4" />
+      <line x1="50" y1="76.8" x2="650" y2="76.8" />
+      <line x1="50" y1="99.2" x2="650" y2="99.2" />
+      <line x1="50" y1="121.6" x2="650" y2="121.6" />
+      <line x1="50" y1="144"  x2="650" y2="144" stroke="#94a3b8" />
+    </g>
+    <g font-size="8.4" fill="#475569" text-anchor="end">
+      <text x="44" y="35">100%</text><text x="44" y="57.4">90%</text>
+      <text x="44" y="79.8">80%</text><text x="44" y="102.2">70%</text>
+      <text x="44" y="124.6">60%</text><text x="44" y="147">50%</text>
+    </g>
+    <!-- Baseline dashed 55.50 -> y = 131.7 -->
+    <line x1="50" y1="131.7" x2="650" y2="131.7" stroke="#dc2626" stroke-width="1.3" stroke-dasharray="5,4"/>
+    <text x="646" y="128" font-size="7.8" fill="#b91c1c" text-anchor="end" font-weight="600">Module 01 Baseline: BalAcc 55.50% (15/18 FP)</text>
+
+    <!-- X: 82, 172, 262, 352, 442, 532, 622 -->
+    <!-- Spec: 77.78, 94.12, 93.75, 93.33, 100, 100, 100 -> y: 81.8, 45.2, 46.0, 46.9, 32, 32, 32 -->
+    <polyline fill="none" stroke="#2563eb" stroke-width="2.2" points="82,81.8 172,45.2 262,46.0 352,46.9 442,32.0 532,32.0 622,32.0"/>
+    <!-- BalAcc: 79.93, 84.81, 85.70, 86.39, 88.99, 90.38, 92.01 -> y: 77.0, 66.0, 64.0, 62.5, 56.7, 53.5, 49.9 -->
+    <polyline fill="none" stroke="#059669" stroke-width="2.8" points="82,77.0 172,66.0 262,64.0 352,62.5 442,56.7 532,53.5 622,49.9"/>
+    <!-- Rec: 82.08, 75.50, 77.66, 79.44, 77.98, 80.77, 84.03 -> y: 72.1, 86.9, 82.0, 78.1, 81.3, 75.1, 67.8 -->
+    <polyline fill="none" stroke="#d97706" stroke-width="2.0" stroke-dasharray="4,2" points="82,72.1 172,86.9 262,82.0 352,78.1 442,81.3 532,75.1 622,67.8"/>
+
+    <g fill="#2563eb"><circle cx="82" cy="81.8" r="3.3"/><circle cx="172" cy="45.2" r="3.3"/><circle cx="262" cy="46.0" r="3.3"/><circle cx="352" cy="46.9" r="3.3"/><circle cx="442" cy="32" r="3.6"/><circle cx="532" cy="32" r="3.6"/><circle cx="622" cy="32" r="3.6"/></g>
+    <g fill="#059669"><circle cx="82" cy="77.0" r="3.6"/><circle cx="172" cy="66.0" r="3.6"/><circle cx="262" cy="64.0" r="3.6"/><circle cx="352" cy="62.5" r="3.6"/><circle cx="442" cy="56.7" r="3.6"/><circle cx="532" cy="53.5" r="3.6"/><circle cx="622" cy="49.9" r="4.0"/></g>
+    <g fill="#d97706"><circle cx="82" cy="72.1" r="2.8"/><circle cx="172" cy="86.9" r="2.8"/><circle cx="262" cy="82.0" r="2.8"/><circle cx="352" cy="78.1" r="2.8"/><circle cx="442" cy="81.3" r="2.8"/><circle cx="532" cy="75.1" r="2.8"/><circle cx="622" cy="67.8" r="3.2"/></g>
+
+    <text x="172" y="36" font-size="7.8" fill="#1d4ed8" text-anchor="middle" font-weight="700">+v2: 94.1% Spec</text>
+    <text x="485" y="23" font-size="7.8" fill="#1d4ed8" text-anchor="middle" font-weight="700">+v11 (6 FPS): 100.0% Spec (0 FP)</text>
+    <text x="622" y="44" font-size="8.2" fill="#047857" text-anchor="middle" font-weight="800">92.01%</text>
+    <text x="622" y="82" font-size="7.8" fill="#b45309" text-anchor="middle" font-weight="700">84.03%</text>
+    <text x="82"  y="96" font-size="7.6" fill="#1d4ed8" text-anchor="middle">77.8%</text>
+
+    <g font-size="8" fill="#334155" text-anchor="middle">
+      <text x="82"  y="158">#1 (7c)</text><text x="172" y="158">#2 (8c)</text>
+      <text x="262" y="158">#3 (9c)</text><text x="352" y="158">#4 (10c)</text>
+      <text x="442" y="158">#5 (11c)</text><text x="532" y="158">#6 (12c)</text>
+      <text x="622" y="158">#7 (13c)</text>
+    </g>
+    <g font-size="7.8" fill="#1e293b">
+      <line x1="140" y1="175" x2="160" y2="175" stroke="#059669" stroke-width="2.6"/><text x="165" y="178" font-weight="700">Balanced Accuracy</text>
+      <line x1="290" y1="175" x2="310" y2="175" stroke="#2563eb" stroke-width="2.2"/><text x="315" y="178">Specificity (Authentic)</text>
+      <line x1="455" y1="175" x2="475" y2="175" stroke="#d97706" stroke-width="2.0" stroke-dasharray="4,2"/><text x="480" y="178">Recall (Forged)</text>
+    </g>
+  </svg>
+</div>
+
+<div class="two-col">
+  <div>
+    <h3>Step #7 Auto-Calibrated Thresholds (13 Training Cameras)</h3>
+    <table class="compact-tbl">
+      <thead><tr><th class="num">Branch</th><th>Module &amp; Feature</th><th class="num">Computed Threshold</th></tr></thead>
+      <tbody>
+        <tr><td class="num">1</td><td>FrameSimilarity — <span class="code">fs_ncc_mean</span></td><td class="num"><strong>&gt; 0.999732</strong></td></tr>
+        <tr><td class="num">2</td><td>FrameSimilarity — <span class="code">fs_near_dup_ratio</span></td><td class="num"><strong>&gt; 0.897151</strong></td></tr>
+        <tr><td class="num">3</td><td>MotionAnalysis — <span class="code">ma_coherence_std</span></td><td class="num"><strong>&lt; 0.111756</strong></td></tr>
+        <tr><td class="num">4</td><td>MotionAnalysis — <span class="code">ma_coherence_mean</span></td><td class="num"><strong>&lt; 0.152537</strong></td></tr>
+        <tr><td class="num">5</td><td>VariogramAnalysis — <span class="code">va_temp_lag1_mean</span></td><td class="num"><strong>&lt; 0.388798</strong></td></tr>
+        <tr><td class="num">6</td><td>StaticInterval — <span class="code">si_longest_strict_sec</span></td><td class="num"><strong>&gt; 2.151 s</strong></td></tr>
+        <tr><td class="num">7</td><td>StaticInterval — <span class="code">si_longest_struct_ratio</span></td><td class="num"><strong>&gt; 0.106435</strong></td></tr>
+        <tr><td class="num">8</td><td>CameraNoise — <span class="code">cn_consec_corr_std</span></td><td class="num"><strong>&lt; 0.006481</strong></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div>
+    <h3>Step #7 Confusion Matrix (12 Blind Cameras / 156 Videos)</h3>
+    <table class="cm-table">
+      <thead><tr><th>Actual \ Predicted</th><th>AUTHENTIC</th><th>FORGED</th></tr></thead>
+      <tbody>
+        <tr><td><strong>AUTHENTIC (12)</strong></td><td class="cm-good">TN = 12</td><td class="cm-zero">FP = 0</td></tr>
+        <tr><td><strong>FORGED (144)</strong></td><td class="cm-warn">FN = 23</td><td class="cm-good">TP = 121</td></tr>
+      </tbody>
+    </table>
+    <div class="callout green">
+      <strong>Module 02 Takeaway:</strong> Even on the exact same 7 cameras, BalAcc jumped from <strong>55.50% → 79.93%</strong>. Expanding calibration to 13 cameras (notably incorporating <span class="code">v2</span> and 6 FPS <span class="code">v11</span>) achieved <strong>100.0% Spec (0 FP)</strong> and <strong>92.01% BalAcc</strong>.
+    </div>
+  </div>
+</div>
+
+<div class="page-foot">
+  <span>04-Decision-Engine — Comprehensive Report</span>
+  <span>Page 2 / 8 — Module 02 (Progressive Adaptive Rule Tree)</span>
+</div>
+
+<!-- ==================== PAGE 3: MODULE 03 (TABLES) ==================== -->
+<div class="page-break"></div>
+
+<div class="module-banner m3">
+  <span class="mod-tag">MODULE 03</span>
+  <div>
+    <div class="mod-title">25-Fold Leave-One-Camera-Out CV — Per-Camera Individual Evaluation (<code>03_loco_25fold_cv</code>)</div>
+    <div class="mod-desc">Zero manual camera selection across 25 folds × (24 train → 1 unseen camera): the most unbiased generalization and threshold stability test</div>
+  </div>
+</div>
+
+<p>
+  <strong>Overview:</strong> To verify whether Module 02's 92.01% score depended on camera selection, we executed <strong>25-Fold LOCO-CV</strong>. In each fold, a single camera was completely held out while the 8 thresholds were automatically calibrated from the remaining 24 authentic cameras and evaluated on the held-out camera. Aggregated 321-video performance: <strong>TN=23, FP=2 (92.00% Spec) | TP=209, FN=87 (70.61% Rec) | Balanced Accuracy = 81.30% | Precision = 99.05%</strong>.
+</p>
+
+<table class="compact-tbl">
+  <thead>
+    <tr>
+      <th class="num">Fold</th>
+      <th>Camera</th>
+      <th class="num">FPS</th>
+      <th class="num">Authentic</th>
+      <th class="num">Forged (TP/P)</th>
+      <th class="num">FF%</th>
+      <th class="num">TL%</th>
+      <th class="num">RF%</th>
+      <th class="num">BalAcc</th>
+      <th>Status / FP Root Cause</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td class="num">#1</td><td>video-1</td><td class="num">25.0</td><td class="num"><span class="badge b-ok">1/1</span></td><td class="num">6/12</td><td class="num">100</td><td class="num">50</td><td class="num">0</td><td class="num">75.0%</td><td>OK (RF missed)</td></tr>
+    <tr class="row-win"><td class="num">#2</td><td>video-2</td><td class="num">25.0</td><td class="num"><span class="badge b-ok">1/1</span></td><td class="num">12/12</td><td class="num">100</td><td class="num">100</td><td class="num">100</td><td class="num">100.0%</td><td>Perfect Score (13/13)</td></tr>
+    <tr class="row-win"><td class="num">#3</td><td>video-3</td><td class="num">25.0</td><td class="num"><span class="badge b-ok">1/1</span></td><td class="num">12/12</td><td class="num">100</td><td class="num">100</td><td class="num">100</td><td class="num">100.0%</td><td>Perfect Score (13/13)</td></tr>
+    <tr><td class="num">#4</td><td>video-4</td><td class="num">25.0</td><td class="num"><span class="badge b-ok">1/1</span></td><td class="num">10/12</td><td class="num">100</td><td class="num">100</td><td class="num">50</td><td class="num">91.7%</td><td>OK</td></tr>
+    <tr><td class="num">#5</td><td>video-5</td><td class="num">25.0</td><td class="num"><span class="badge b-ok">1/1</span></td><td class="num">5/12</td><td class="num">75</td><td class="num">50</td><td class="num">0</td><td class="num">70.8%</td><td>OK (7 FN — hard scene)</td></tr>
+    <tr><td class="num">#6</td><td>video-6</td><td class="num">30.0</td><td class="num"><span class="badge b-ok">1/1</span></td><td class="num">8/12</td><td class="num">100</td><td class="num">100</td><td class="num">0</td><td class="num">83.3%</td><td>OK (RF missed)</td></tr>
+    <tr><td class="num">#7</td><td>video-7</td><td class="num">29.0</td><td class="num"><span class="badge b-ok">1/1</span></td><td class="num">7/12</td><td class="num">75</td><td class="num">50</td><td class="num">50</td><td class="num">79.2%</td><td>OK</td></tr>
+    <tr class="row-win"><td class="num">#8</td><td>video-8</td><td class="num">30.0</td><td class="num"><span class="badge b-ok">1/1</span></td><td class="num">12/12</td><td class="num">100</td><td class="num">100</td><td class="num">100</td><td class="num">100.0%</td><td>Perfect Score (13/13)</td></tr>
+    <tr><td class="num">#9</td><td>video-9</td><td class="num">30.0</td><td class="num"><span class="badge b-ok">1/1</span></td><td class="num">6/12</td><td class="num">100</td><td class="num">50</td><td class="num">0</td><td class="num">75.0%</td><td>OK (RF missed)</td></tr>
+    <tr><td class="num">#10</td><td>video-10</td><td class="num">30.0</td><td class="num"><span class="badge b-ok">1/1</span></td><td class="num">6/12</td><td class="num">100</td><td class="num">50</td><td class="num">0</td><td class="num">75.0%</td><td>OK (RF missed)</td></tr>
+    <tr class="row-bad"><td class="num">#11</td><td><strong>video-11</strong></td><td class="num"><strong>6.0</strong></td><td class="num"><span class="badge b-fp">0/1 FP</span></td><td class="num">11/12</td><td class="num">100</td><td class="num">100</td><td class="num">75</td><td class="num">45.8%</td><td>Branch 6: 1.50s &gt; 1.31s (sole 6 FPS)</td></tr>
+    <tr><td class="num">#12</td><td>video-12</td><td class="num">30.0</td><td class="num"><span class="badge b-ok">1/1</span></td><td class="num">10/12</td><td class="num">100</td><td class="num">100</td><td class="num">50</td><td class="num">91.7%</td><td>OK</td></tr>
+    <tr><td class="num">#13</td><td>video-13</td><td class="num">30.0</td><td class="num"><span class="badge b-ok">1/1</span></td><td class="num">5/12</td><td class="num">50</td><td class="num">50</td><td class="num">25</td><td class="num">70.8%</td><td>OK (7 FN — hard scene)</td></tr>
+    <tr><td class="num">#14</td><td>video-14</td><td class="num">30.0</td><td class="num"><span class="badge b-ok">1/1</span></td><td class="num">7/12</td><td class="num">75</td><td class="num">50</td><td class="num">50</td><td class="num">79.2%</td><td>OK</td></tr>
+    <tr><td class="num">#15</td><td>video-15</td><td class="num">30.0</td><td class="num"><span class="badge b-ok">1/1</span></td><td class="num">9/12</td><td class="num">100</td><td class="num">100</td><td class="num">25</td><td class="num">87.5%</td><td>OK</td></tr>
+    <tr class="row-bad"><td class="num">#16</td><td><strong>video-16</strong></td><td class="num">30.0</td><td class="num"><span class="badge b-fp">0/1 FP</span></td><td class="num">12/12</td><td class="num">100</td><td class="num">100</td><td class="num">100</td><td class="num">50.0%</td><td>Branch 1: NCC 0.99969 &gt; 0.99958 (empty scene)</td></tr>
+    <tr><td class="num">#17</td><td>video-17</td><td class="num">30.0</td><td class="num"><span class="badge b-ok">1/1</span></td><td class="num">8/12</td><td class="num">100</td><td class="num">100</td><td class="num">0</td><td class="num">83.3%</td><td>OK (RF missed)</td></tr>
+    <tr><td class="num">#18</td><td>video-18</td><td class="num">29.8</td><td class="num"><span class="badge b-ok">1/1</span></td><td class="num">6/12</td><td class="num">100</td><td class="num">50</td><td class="num">0</td><td class="num">75.0%</td><td>OK (RF missed)</td></tr>
+    <tr><td class="num">#19</td><td>video-19</td><td class="num">24.0</td><td class="num"><span class="badge b-ok">1/1</span></td><td class="num">3/8</td><td class="num">75</td><td class="num">—</td><td class="num">0</td><td class="num">68.8%</td><td>OK (short vertical video)</td></tr>
+    <tr><td class="num">#20</td><td>video-20</td><td class="num">30.0</td><td class="num"><span class="badge b-ok">1/1</span></td><td class="num">5/12</td><td class="num">75</td><td class="num">50</td><td class="num">0</td><td class="num">70.8%</td><td>OK (7 FN — hard scene)</td></tr>
+    <tr class="row-win"><td class="num">#21</td><td>video-21</td><td class="num">30.0</td><td class="num"><span class="badge b-ok">1/1</span></td><td class="num">12/12</td><td class="num">100</td><td class="num">100</td><td class="num">100</td><td class="num">100.0%</td><td>Perfect Score (13/13)</td></tr>
+    <tr class="row-win"><td class="num">#22</td><td>video-22</td><td class="num">30.0</td><td class="num"><span class="badge b-ok">1/1</span></td><td class="num">12/12</td><td class="num">100</td><td class="num">100</td><td class="num">100</td><td class="num">100.0%</td><td>Perfect Score (13/13)</td></tr>
+    <tr><td class="num">#23</td><td>video-23</td><td class="num">30.0</td><td class="num"><span class="badge b-ok">1/1</span></td><td class="num">10/12</td><td class="num">100</td><td class="num">100</td><td class="num">50</td><td class="num">91.7%</td><td>OK</td></tr>
+    <tr><td class="num">#24</td><td>video-24</td><td class="num">30.0</td><td class="num"><span class="badge b-ok">1/1</span></td><td class="num">8/12</td><td class="num">100</td><td class="num">100</td><td class="num">0</td><td class="num">83.3%</td><td>OK (RF missed)</td></tr>
+    <tr><td class="num">#25</td><td>video-25</td><td class="num">30.0</td><td class="num"><span class="badge b-ok">1/1</span></td><td class="num">7/12</td><td class="num">75</td><td class="num">50</td><td class="num">50</td><td class="num">79.2%</td><td>OK</td></tr>
+  </tbody>
+</table>
+
+<h2>Stability Table of the 8 Thresholds Across All 25 Folds (<code>threshold_stability.csv</code>)</h2>
+<table class="compact-tbl">
+  <thead>
+    <tr><th>Threshold Parameter</th><th class="num">Min</th><th class="num">Mean</th><th class="num">Max</th><th class="num">Std Dev</th><th>Stability Note</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><span class="code">d1_fs_ncc_mean_min</span></td><td class="num">0.999578</td><td class="num">0.999719</td><td class="num">0.999725</td><td class="num">0.000029</td><td>Constant across 24 folds; shifts by 0.00014 only when v16 is held out</td></tr>
+    <tr><td><span class="code">d2_fs_near_dup_ratio_min</span></td><td class="num">0.885937</td><td class="num">0.893994</td><td class="num">0.894329</td><td class="num">0.001645</td><td>Highly stable (shifts by only 0.8% when v2 is held out)</td></tr>
+    <tr><td><span class="code">d3_ma_coherence_std_max</span></td><td class="num">0.111544</td><td class="num">0.111647</td><td class="num">0.114142</td><td class="num">0.000509</td><td>Nearly invariant (0.45% relative deviation)</td></tr>
+    <tr><td><span class="code">d4_ma_coherence_mean_max</span></td><td class="num">0.140415</td><td class="num">0.140578</td><td class="num">0.144500</td><td class="num">0.000800</td><td>Nearly invariant (0.57% relative deviation)</td></tr>
+    <tr><td><span class="code">d5_va_temp_lag1_mean_max</span></td><td class="num">0.399466</td><td class="num">0.416430</td><td class="num">0.823569</td><td class="num">0.083107</td><td>Exact 0.3995 across 24 folds except when v16 is held out</td></tr>
+    <tr><td><span class="code">d6_si_longest_strict_sec_min</span></td><td class="num">1.312290</td><td class="num">1.996492</td><td class="num">2.025000</td><td class="num">0.139662</td><td>Exact 2.025 s across 24 folds except when v11 (6 FPS) is held out</td></tr>
+    <tr><td><span class="code">d7_si_longest_struct_ratio_min</span></td><td class="num">0.072707</td><td class="num">0.094095</td><td class="num">0.094986</td><td class="num">0.004366</td><td>Exact 0.0950 except when v11 is held out</td></tr>
+    <tr><td><span class="code">d8_cn_consec_corr_std_max</span></td><td class="num">0.006659</td><td class="num">0.006681</td><td class="num">0.007203</td><td class="num">0.000107</td><td>Highly stable (shifts by 0.00054 only when v2 is held out)</td></tr>
+  </tbody>
+</table>
+
+<div class="page-foot">
+  <span>04-Decision-Engine — Comprehensive Report</span>
+  <span>Page 3 / 8 — Module 03 (25-Fold LOCO-CV Tables)</span>
+</div>
+
+<!-- ==================== PAGE 4: MODULE 03 CHART & MODULE 04 ==================== -->
+<div class="page-break"></div>
+
+<div class="chart-box">
+  <div class="chart-title">Figure 3 — Module 03 (25-Fold LOCO-CV): Individual Balanced Accuracy Distribution Across All 25 Cameras (%)</div>
+  <svg viewBox="0 0 680 180" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" style="display:block;">
+    <!-- Y: 0..100% -> y = 142 - v*1.20 -->
+    <g stroke="#e2e8f0" stroke-width="1">
+      <line x1="40" y1="22"  x2="665" y2="22"/>
+      <line x1="40" y1="46"  x2="665" y2="46"/>
+      <line x1="40" y1="70"  x2="665" y2="70"/>
+      <line x1="40" y1="94"  x2="665" y2="94"/>
+      <line x1="40" y1="118" x2="665" y2="118"/>
+      <line x1="40" y1="142" x2="665" y2="142" stroke="#94a3b8"/>
+    </g>
+    <g font-size="8" fill="#64748b" text-anchor="end">
+      <text x="35" y="25">100%</text><text x="35" y="49">80%</text>
+      <text x="35" y="73">60%</text><text x="35" y="97">40%</text>
+      <text x="35" y="121">20%</text><text x="35" y="145">0%</text>
+    </g>
+    <!-- Average line 81.3% -> y = 142 - 97.56 = 44.44 (label placed cleanly above 100% line) -->
+    <line x1="40" y1="44.4" x2="665" y2="44.4" stroke="#0f172a" stroke-width="1.2" stroke-dasharray="4,3"/>
+    <text x="663" y="13" font-size="7.6" fill="#0f172a" text-anchor="end" font-weight="700">--- Mean Balanced Accuracy: 81.30%</text>
+
+    <!-- 25 bars: x = 46 + i*24.6, width=17 -->
+    <!-- v1..v25 BalAcc: 75,100,100,91.7,70.8,83.3,79.2,100,75,75,45.8,91.7,70.8,79.2,87.5,50,83.3,75,68.8,70.8,100,100,91.7,83.3,79.2 -->
+    <rect x="46"    y="52.0" width="16" height="90.0"  fill="#3b82f6" rx="1.5"/>
+    <rect x="70.6"  y="22.0" width="16" height="120.0" fill="#059669" rx="1.5"/>
+    <rect x="95.2"  y="22.0" width="16" height="120.0" fill="#059669" rx="1.5"/>
+    <rect x="119.8" y="32.0" width="16" height="110.0" fill="#2563eb" rx="1.5"/>
+    <rect x="144.4" y="57.0" width="16" height="85.0"  fill="#60a5fa" rx="1.5"/>
+    <rect x="169.0" y="42.0" width="16" height="100.0" fill="#3b82f6" rx="1.5"/>
+    <rect x="193.6" y="47.0" width="16" height="95.0"  fill="#3b82f6" rx="1.5"/>
+    <rect x="218.2" y="22.0" width="16" height="120.0" fill="#059669" rx="1.5"/>
+    <rect x="242.8" y="52.0" width="16" height="90.0"  fill="#3b82f6" rx="1.5"/>
+    <rect x="267.4" y="52.0" width="16" height="90.0"  fill="#3b82f6" rx="1.5"/>
+    <rect x="292.0" y="87.0" width="16" height="55.0"  fill="#dc2626" rx="1.5"/>
+    <rect x="316.6" y="32.0" width="16" height="110.0" fill="#2563eb" rx="1.5"/>
+    <rect x="341.2" y="57.0" width="16" height="85.0"  fill="#60a5fa" rx="1.5"/>
+    <rect x="365.8" y="47.0" width="16" height="95.0"  fill="#3b82f6" rx="1.5"/>
+    <rect x="390.4" y="37.0" width="16" height="105.0" fill="#2563eb" rx="1.5"/>
+    <rect x="415.0" y="82.0" width="16" height="60.0"  fill="#dc2626" rx="1.5"/>
+    <rect x="439.6" y="42.0" width="16" height="100.0" fill="#3b82f6" rx="1.5"/>
+    <rect x="464.2" y="52.0" width="16" height="90.0"  fill="#3b82f6" rx="1.5"/>
+    <rect x="488.8" y="59.4" width="16" height="82.6"  fill="#60a5fa" rx="1.5"/>
+    <rect x="513.4" y="57.0" width="16" height="85.0"  fill="#60a5fa" rx="1.5"/>
+    <rect x="538.0" y="22.0" width="16" height="120.0" fill="#059669" rx="1.5"/>
+    <rect x="562.6" y="22.0" width="16" height="120.0" fill="#059669" rx="1.5"/>
+    <rect x="587.2" y="32.0" width="16" height="110.0" fill="#2563eb" rx="1.5"/>
+    <rect x="611.8" y="42.0" width="16" height="100.0" fill="#3b82f6" rx="1.5"/>
+    <rect x="636.4" y="47.0" width="16" height="95.0"  fill="#3b82f6" rx="1.5"/>
+
+    <!-- Highlight FP labels -->
+    <text x="300" y="82" font-size="7.2" fill="#b91c1c" text-anchor="middle" font-weight="700">FP</text>
+    <text x="423" y="77" font-size="7.2" fill="#b91c1c" text-anchor="middle" font-weight="700">FP</text>
+
+    <!-- X labels -->
+    <g font-size="7.2" fill="#334155" text-anchor="middle">
+      <text x="54" y="154">v1</text><text x="78.6" y="154">v2</text><text x="103.2" y="154">v3</text>
+      <text x="127.8" y="154">v4</text><text x="152.4" y="154">v5</text><text x="177.0" y="154">v6</text>
+      <text x="201.6" y="154">v7</text><text x="226.2" y="154">v8</text><text x="250.8" y="154">v9</text>
+      <text x="275.4" y="154">v10</text><text x="300.0" y="154" fill="#b91c1c" font-weight="700">v11</text><text x="324.6" y="154">v12</text>
+      <text x="349.2" y="154">v13</text><text x="373.8" y="154">v14</text><text x="398.4" y="154">v15</text>
+      <text x="423.0" y="154" fill="#b91c1c" font-weight="700">v16</text><text x="447.6" y="154">v17</text><text x="472.2" y="154">v18</text>
+      <text x="496.8" y="154">v19</text><text x="521.4" y="154">v20</text><text x="546.0" y="154">v21</text>
+      <text x="570.6" y="154">v22</text><text x="595.2" y="154">v23</text><text x="619.8" y="154">v24</text>
+      <text x="644.4" y="154">v25</text>
+    </g>
+    <g font-size="7.8" fill="#1e293b">
+      <rect x="95" y="165" width="10" height="8" fill="#059669" rx="1.5"/><text x="109" y="172">100% Perfect (5 cameras)</text>
+      <rect x="260" y="165" width="10" height="8" fill="#3b82f6" rx="1.5"/><text x="274" y="172">0 FP — Normal (18 cameras)</text>
+      <rect x="440" y="165" width="10" height="8" fill="#dc2626" rx="1.5"/><text x="454" y="172">False Positive — FP (2 cameras: v11, v16)</text>
+    </g>
+  </svg>
+</div>
+
+<div class="module-banner m4" style="margin-top:12px;">
+  <span class="mod-tag">MODULE 04</span>
+  <div>
+    <div class="mod-title">5-Fold Camera-Disjoint Group Cross-Validation (<code>04_group_5fold_cv</code>)</div>
+    <div class="mod-desc">All 25 cameras partitioned into 5 equal groups; each fold calibrates on 20 cameras and stress-tests simultaneously on 5 unseen cameras</div>
+  </div>
+</div>
+
+<p>
+  <strong>Overview:</strong> All 5 folds execute without ever splitting a camera's 13 videos across train and test (<em>source leakage = 0</em>). Three of the 5 folds achieved <strong>100.0% Specificity (0 FP)</strong>, yielding an overall <strong>80.82% Balanced Accuracy</strong> — differing by only <strong>0.48 percentage points</strong> from Module 03 (25-Fold LOCO-CV: 81.30%).
+</p>
+
+<table>
+  <thead>
+    <tr>
+      <th class="num">Fold</th>
+      <th>Blind Test Cameras (5 Cameras)</th>
+      <th class="num">Videos</th>
+      <th class="num">Authentic (Spec)</th>
+      <th class="num">Forged (Rec)</th>
+      <th class="num">BalAcc</th>
+      <th class="num">FF / TL / RF (%)</th>
+      <th>FP Cameras</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td class="num"><strong>#1</strong></td><td><span class="code">v1, v6, v11, v16, v21</span></td><td class="num">65</td><td class="num">3/5 (60.0%)</td><td class="num">51/60 (85.0%)</td><td class="num">72.50%</td><td class="num">100 / 90 / 65</td><td>v11, v16</td></tr>
+    <tr class="row-win"><td class="num">#2</td><td><span class="code">v2, v7, v12, v17, v22</span></td><td class="num">65</td><td class="num">5/5 (100.0%)</td><td class="num">49/60 (81.7%)</td><td class="num">90.83%</td><td class="num">95 / 90 / 60</td><td>None (0 FP)</td></tr>
+    <tr><td class="num"><strong>#3</strong></td><td><span class="code">v3, v8, v13, v18, v23</span></td><td class="num">65</td><td class="num">4/5 (80.0%)</td><td class="num">52/60 (86.7%)</td><td class="num">83.33%</td><td class="num">100 / 90 / 70</td><td>v23 (borderline)</td></tr>
+    <tr><td class="num"><strong>#4</strong></td><td><span class="code">v4, v9, v14, v19, v24</span></td><td class="num">61</td><td class="num"><strong>5/5 (100.0%)</strong></td><td class="num">34/56 (60.7%)</td><td class="num">80.36%</td><td class="num">90 / 75 / 20</td><td>None (0 FP)</td></tr>
+    <tr><td class="num"><strong>#5</strong></td><td><span class="code">v5, v10, v15, v20, v25</span></td><td class="num">65</td><td class="num"><strong>5/5 (100.0%)</strong></td><td class="num">32/60 (53.3%)</td><td class="num">76.67%</td><td class="num">85 / 60 / 15</td><td>None (0 FP)</td></tr>
+    <tr class="row-hl"><td class="num"><strong>Total</strong></td><td><strong>All 25 Cameras (321 Videos)</strong></td><td class="num">321</td><td class="num">22/25 (88.0%)</td><td class="num">218/296 (73.7%)</td><td class="num">80.82%</td><td class="num">94.0 / 81.2 / 46.0</td><td>v11, v16, v23</td></tr>
+  </tbody>
+</table>
+
+<div class="chart-box">
+  <div class="chart-title">Figure 4 — Module 04 (5-Fold Group CV): Per-Fold Specificity, Recall, and Balanced Accuracy (%)</div>
+  <svg viewBox="0 0 680 165" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" style="display:block;">
+    <!-- Y: 0..100% -> y = 132 - v*1.10 -->
+    <g stroke="#e2e8f0" stroke-width="1">
+      <line x1="45" y1="22"  x2="655" y2="22"/><line x1="45" y1="44"  x2="655" y2="44"/>
+      <line x1="45" y1="66"  x2="655" y2="66"/><line x1="45" y1="88"  x2="655" y2="88"/>
+      <line x1="45" y1="110" x2="655" y2="110"/><line x1="45" y1="132" x2="655" y2="132" stroke="#94a3b8"/>
+    </g>
+    <g font-size="8" fill="#64748b" text-anchor="end">
+      <text x="39" y="25">100%</text><text x="39" y="47">80%</text><text x="39" y="69">60%</text>
+      <text x="39" y="91">40%</text><text x="39" y="113">20%</text><text x="39" y="135">0%</text>
+    </g>
+    <!-- 5 groups: x = 76, 196, 316, 436, 556 (width 22 each, gap 5) -->
+    <!-- F1: 60.0, 85.0, 72.5 -->
+    <rect x="76"  y="66.0" width="22" height="66.0" fill="#2563eb" rx="2"/>
+    <rect x="102" y="38.5" width="22" height="93.5" fill="#d97706" rx="2"/>
+    <rect x="128" y="52.3" width="22" height="79.7" fill="#7c3aed" rx="2"/>
+    <text x="87"  y="62" font-size="7.5" fill="#1d4ed8" text-anchor="middle" font-weight="700">60</text>
+    <text x="113" y="34" font-size="7.5" fill="#b45309" text-anchor="middle" font-weight="700">85</text>
+    <text x="139" y="48" font-size="7.8" fill="#6d28d9" text-anchor="middle" font-weight="800">72.5</text>
+    <text x="113" y="145" font-size="8.2" fill="#1e293b" text-anchor="middle" font-weight="700">Fold #1</text>
+
+    <!-- F2: 100.0, 81.7, 90.8 -->
+    <rect x="196" y="22.0" width="22" height="110.0" fill="#2563eb" rx="2"/>
+    <rect x="222" y="42.1" width="22" height="89.9"  fill="#d97706" rx="2"/>
+    <rect x="248" y="32.1" width="22" height="99.9"  fill="#7c3aed" rx="2"/>
+    <text x="207" y="18" font-size="7.5" fill="#1d4ed8" text-anchor="middle" font-weight="700">100</text>
+    <text x="233" y="38" font-size="7.5" fill="#b45309" text-anchor="middle" font-weight="700">81.7</text>
+    <text x="259" y="28" font-size="7.8" fill="#6d28d9" text-anchor="middle" font-weight="800">90.8</text>
+    <text x="233" y="145" font-size="8.2" fill="#1e293b" text-anchor="middle" font-weight="700">Fold #2</text>
+
+    <!-- F3: 80.0, 86.7, 83.3 -->
+    <rect x="316" y="44.0" width="22" height="88.0" fill="#2563eb" rx="2"/>
+    <rect x="342" y="36.6" width="22" height="95.4" fill="#d97706" rx="2"/>
+    <rect x="368" y="40.4" width="22" height="91.6" fill="#7c3aed" rx="2"/>
+    <text x="327" y="40" font-size="7.5" fill="#1d4ed8" text-anchor="middle" font-weight="700">80</text>
+    <text x="353" y="32" font-size="7.5" fill="#b45309" text-anchor="middle" font-weight="700">86.7</text>
+    <text x="379" y="36" font-size="7.8" fill="#6d28d9" text-anchor="middle" font-weight="800">83.3</text>
+    <text x="353" y="145" font-size="8.2" fill="#1e293b" text-anchor="middle" font-weight="700">Fold #3</text>
+
+    <!-- F4: 100.0, 60.7, 80.4 -->
+    <rect x="436" y="22.0" width="22" height="110.0" fill="#2563eb" rx="2"/>
+    <rect x="462" y="65.2" width="22" height="66.8"  fill="#d97706" rx="2"/>
+    <rect x="488" y="43.6" width="22" height="88.4"  fill="#7c3aed" rx="2"/>
+    <text x="447" y="18" font-size="7.5" fill="#1d4ed8" text-anchor="middle" font-weight="700">100</text>
+    <text x="473" y="61" font-size="7.5" fill="#b45309" text-anchor="middle" font-weight="700">60.7</text>
+    <text x="499" y="39" font-size="7.8" fill="#6d28d9" text-anchor="middle" font-weight="800">80.4</text>
+    <text x="473" y="145" font-size="8.2" fill="#1e293b" text-anchor="middle" font-weight="700">Fold #4</text>
+
+    <!-- F5: 100.0, 53.3, 76.7 -->
+    <rect x="556" y="22.0" width="22" height="110.0" fill="#2563eb" rx="2"/>
+    <rect x="582" y="73.4" width="22" height="58.6"  fill="#d97706" rx="2"/>
+    <rect x="608" y="47.6" width="22" height="84.4"  fill="#7c3aed" rx="2"/>
+    <text x="567" y="18" font-size="7.5" fill="#1d4ed8" text-anchor="middle" font-weight="700">100</text>
+    <text x="593" y="69" font-size="7.5" fill="#b45309" text-anchor="middle" font-weight="700">53.3</text>
+    <text x="619" y="43" font-size="7.8" fill="#6d28d9" text-anchor="middle" font-weight="800">76.7</text>
+    <text x="593" y="145" font-size="8.2" fill="#1e293b" text-anchor="middle" font-weight="700">Fold #5</text>
+
+    <g font-size="7.8" fill="#1e293b">
+      <rect x="165" y="153" width="10" height="8" fill="#2563eb" rx="1.5"/><text x="179" y="160">Specificity (Authentic)</text>
+      <rect x="315" y="153" width="10" height="8" fill="#d97706" rx="1.5"/><text x="329" y="160">Recall (Forged)</text>
+      <rect x="435" y="153" width="10" height="8" fill="#7c3aed" rx="1.5"/><text x="449" y="160" font-weight="700">Balanced Accuracy</text>
+    </g>
+  </svg>
+</div>
+
+<div class="page-foot">
+  <span>04-Decision-Engine — Comprehensive Report</span>
+  <span>Page 4 / 8 — Module 03 Chart &amp; Module 04 (5-Fold Group CV)</span>
+</div>
+
+<!-- ==================== PAGE 5: OVERALL COMPARISON ==================== -->
+<div class="page-break"></div>
+
+<div class="module-banner m5">
+  <span class="mod-tag">COMPARISON</span>
+  <div>
+    <div class="mod-title">Side-by-Side Final Comparison Across All 4 Modules</div>
+    <div class="mod-desc">Complete performance progression from the manual Baseline through Progressive Adaptive Scaling to Unbiased Cross-Validation</div>
+  </div>
+</div>
+
+<table>
+  <thead>
+    <tr>
+      <th>Module</th>
+      <th>Protocol / Stage</th>
+      <th class="num">Videos</th>
+      <th class="num">TN / FP</th>
+      <th class="num">TP / FN</th>
+      <th class="num">Spec (%)</th>
+      <th class="num">Rec (%)</th>
+      <th class="num">BalAcc (%)</th>
+      <th class="num">Prec / F1</th>
+      <th class="num">FF / TL / RF (%)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr class="row-bad">
+      <td><strong>Module 01</strong></td>
+      <td>Baseline (7c → 18c)</td>
+      <td class="num">230</td><td class="num">3 / 15</td><td class="num">200 / 12</td>
+      <td class="num"><strong>16.67</strong></td><td class="num">94.34</td><td class="num"><strong>55.50</strong></td>
+      <td class="num">93.0 / 93.7</td><td class="num">97.2 / 94.1 / 91.7</td>
+    </tr>
+    <tr>
+      <td><strong>Module 02</strong></td>
+      <td>Step #1 (Same 7c → 18c)</td>
+      <td class="num">230</td><td class="num">14 / 4</td><td class="num">174 / 38</td>
+      <td class="num">77.78</td><td class="num">82.08</td><td class="num"><strong>79.93</strong></td>
+      <td class="num">97.8 / 89.2</td><td class="num">94.4 / 88.2 / 63.9</td>
+    </tr>
+    <tr class="row-win">
+      <td><strong>Module 02</strong></td>
+      <td>Step #7 (13c → 12c)</td>
+      <td class="num">156</td><td class="num">12 / 0</td><td class="num">121 / 23</td>
+      <td class="num">100.00</td><td class="num">84.03</td><td class="num">92.01</td>
+      <td class="num">100.0 / 91.3</td><td class="num">95.8 / 91.7 / 64.6</td>
+    </tr>
+    <tr class="row-hl">
+      <td><strong>Module 03</strong></td>
+      <td>25-Fold LOCO-CV (24c→1c)</td>
+      <td class="num">321</td><td class="num">23 / 2</td><td class="num">209 / 87</td>
+      <td class="num">92.00</td><td class="num">70.61</td><td class="num">81.30</td>
+      <td class="num">99.1 / 82.5</td><td class="num">92.0 / 79.2 / 41.0</td>
+    </tr>
+    <tr class="row-hl">
+      <td><strong>Module 04</strong></td>
+      <td>5-Fold Group CV (20c→5c)</td>
+      <td class="num">321</td><td class="num">22 / 3</td><td class="num">218 / 78</td>
+      <td class="num">88.00</td><td class="num">73.65</td><td class="num">80.82</td>
+      <td class="num">98.6 / 84.3</td><td class="num">94.0 / 81.2 / 46.0</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="chart-box">
+  <div class="chart-title">Figure 5 — Overall Performance Comparison Across 4 Modules (Specificity, Recall, and Balanced Accuracy %)</div>
+  <svg viewBox="0 0 680 185" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" style="display:block;">
+    <!-- Y: 0..100% -> y = 148 - v*1.22 -->
+    <g stroke="#e2e8f0" stroke-width="1">
+      <line x1="45" y1="26"   x2="660" y2="26"/>
+      <line x1="45" y1="50.4" x2="660" y2="50.4"/>
+      <line x1="45" y1="74.8" x2="660" y2="74.8"/>
+      <line x1="45" y1="99.2" x2="660" y2="99.2"/>
+      <line x1="45" y1="123.6" x2="660" y2="123.6"/>
+      <line x1="45" y1="148"  x2="660" y2="148" stroke="#94a3b8"/>
+    </g>
+    <g font-size="8.2" fill="#475569" text-anchor="end">
+      <text x="39" y="29">100%</text><text x="39" y="53.4">80%</text>
+      <text x="39" y="77.8">60%</text><text x="39" y="102.2">40%</text>
+      <text x="39" y="126.6">20%</text><text x="39" y="151">0%</text>
+    </g>
+
+    <!-- 5 groups centered at 110, 232, 354, 476, 598 -->
+    <!-- M1: 16.7, 94.3, 55.5 -->
+    <rect x="70"  y="127.6" width="24" height="20.4"  fill="#2563eb" rx="2"/>
+    <rect x="98"  y="33.0"  width="24" height="115.0" fill="#d97706" rx="2"/>
+    <rect x="126" y="80.3"  width="24" height="67.7"  fill="#dc2626" rx="2"/>
+    <text x="82"  y="123" font-size="7.6" fill="#1d4ed8" text-anchor="middle" font-weight="700">16.7</text>
+    <text x="110" y="28"  font-size="7.6" fill="#b45309" text-anchor="middle" font-weight="700">94.3</text>
+    <text x="138" y="76"  font-size="8"   fill="#b91c1c" text-anchor="middle" font-weight="800">55.5</text>
+    <text x="110" y="162" font-size="8.2" fill="#1e293b" text-anchor="middle" font-weight="700">Module 01 (7c)</text>
+
+    <!-- M2 #1: 77.8, 82.1, 79.9 -->
+    <rect x="192" y="53.1" width="24" height="94.9"  fill="#2563eb" rx="2"/>
+    <rect x="220" y="47.8" width="24" height="100.2" fill="#d97706" rx="2"/>
+    <rect x="248" y="50.5" width="24" height="97.5"  fill="#059669" rx="2"/>
+    <text x="204" y="48" font-size="7.6" fill="#1d4ed8" text-anchor="middle" font-weight="700">77.8</text>
+    <text x="232" y="43" font-size="7.6" fill="#b45309" text-anchor="middle" font-weight="700">82.1</text>
+    <text x="260" y="46" font-size="8"   fill="#047857" text-anchor="middle" font-weight="800">79.9</text>
+    <text x="232" y="162" font-size="8.2" fill="#1e293b" text-anchor="middle" font-weight="700">Module 02 #1 (7c)</text>
+
+    <!-- M2 #7: 100, 84.0, 92.0 -->
+    <rect x="314" y="26.0" width="24" height="122.0" fill="#2563eb" rx="2"/>
+    <rect x="342" y="45.5" width="24" height="102.5" fill="#d97706" rx="2"/>
+    <rect x="370" y="35.8" width="24" height="112.2" fill="#059669" rx="2"/>
+    <text x="326" y="21" font-size="7.6" fill="#1d4ed8" text-anchor="middle" font-weight="700">100</text>
+    <text x="354" y="41" font-size="7.6" fill="#b45309" text-anchor="middle" font-weight="700">84.0</text>
+    <text x="382" y="31" font-size="8"   fill="#047857" text-anchor="middle" font-weight="800">92.0</text>
+    <text x="354" y="162" font-size="8.2" fill="#047857" text-anchor="middle" font-weight="700">Module 02 #7 (13c)</text>
+
+    <!-- M3 LOCO: 92.0, 70.6, 81.3 -->
+    <rect x="436" y="35.8" width="24" height="112.2" fill="#2563eb" rx="2"/>
+    <rect x="464" y="61.9" width="24" height="86.1"  fill="#d97706" rx="2"/>
+    <rect x="492" y="48.8" width="24" height="99.2"  fill="#059669" rx="2"/>
+    <text x="448" y="31" font-size="7.6" fill="#1d4ed8" text-anchor="middle" font-weight="700">92.0</text>
+    <text x="476" y="57" font-size="7.6" fill="#b45309" text-anchor="middle" font-weight="700">70.6</text>
+    <text x="504" y="44" font-size="8"   fill="#047857" text-anchor="middle" font-weight="800">81.3</text>
+    <text x="476" y="162" font-size="8.2" fill="#1e293b" text-anchor="middle" font-weight="700">Module 03 (25-Fold)</text>
+
+    <!-- M4 5-Fold: 88.0, 73.7, 80.8 -->
+    <rect x="558" y="40.6" width="24" height="107.4" fill="#2563eb" rx="2"/>
+    <rect x="586" y="58.1" width="24" height="89.9"  fill="#d97706" rx="2"/>
+    <rect x="614" y="49.4" width="24" height="98.6"  fill="#059669" rx="2"/>
+    <text x="570" y="36" font-size="7.6" fill="#1d4ed8" text-anchor="middle" font-weight="700">88.0</text>
+    <text x="598" y="53" font-size="7.6" fill="#b45309" text-anchor="middle" font-weight="700">73.7</text>
+    <text x="626" y="45" font-size="8"   fill="#047857" text-anchor="middle" font-weight="800">80.8</text>
+    <text x="598" y="162" font-size="8.2" fill="#1e293b" text-anchor="middle" font-weight="700">Module 04 (5-Fold)</text>
+
+    <g font-size="8" fill="#1e293b">
+      <rect x="135" y="172" width="10" height="8" fill="#2563eb" rx="1.5"/><text x="149" y="179">Specificity (Authentic)</text>
+      <rect x="280" y="172" width="10" height="8" fill="#d97706" rx="1.5"/><text x="294" y="179">Recall (Forged)</text>
+      <rect x="395" y="172" width="10" height="8" fill="#059669" rx="1.5"/><text x="409" y="179" font-weight="700">Balanced Accuracy (Red = Module 01)</text>
+    </g>
+  </svg>
+</div>
+
+<h2>Comparative Evaluation: Progression and Key Gains</h2>
+<ul>
+  <li><strong>Architectural Improvement Impact (Identical Data — Module 01 vs. Module 02 #1):</strong> Without altering the training set at all, simply removing the 3 fragile branches and moving to 8 camera-agnostic branches with adaptive margins lifted blind-test Balanced Accuracy from <strong>55.50% → 79.93% (+24.43 pts)</strong> and Specificity from <strong>16.67% → 77.78%</strong>.</li>
+  <li><strong>Calibration Diversity Impact (Module 02 #1 → #7):</strong> Incorporating diverse camera profiles (low-noise <span class="code">v2</span>, 6 FPS <span class="code">v11</span>) allowed the system to capture the true outer envelope of authentic cameras, reaching <strong>100.0% Specificity (0 FP)</strong> and <strong>92.01% Balanced Accuracy</strong> on the remaining 12 blind cameras.</li>
+  <li><strong>Unbiased Cross-Validation Consistency (Module 03 vs. Module 04):</strong> A gap of only <strong>0.48 percentage points</strong> between 25-Fold LOCO-CV (<strong>81.30%</strong>) and 5-Fold Group CV (<strong>80.82%</strong>) proves that performance is not split-dependent and generalizes with high precision (<strong>98.6%–99.1% Precision</strong>).</li>
+</ul>
+
+<div class="callout blue">
+  <strong>Academic Summary:</strong> Together, these 4 modules thoroughly document both the upper-bound potential (<strong>92.01%</strong> — with diverse camera calibration) and the unbiased lower-bound generalization (<strong>80.82%–81.30%</strong> — via 25/5-Fold CV) of the <em>One-Class / Authentic-Boundary Decision Tree</em> paradigm.
+</div>
+
+<div class="page-foot">
+  <span>04-Decision-Engine — Comprehensive Report</span>
+  <span>Page 5 / 8 — Overall 4-Module Comparison</span>
+</div>
+
+<!-- ==================== PAGE 6: WHERE DID WE MISS & HARD VIDEOS ==================== -->
+<div class="page-break"></div>
+
+<div class="module-banner m6">
+  <span class="mod-tag">ERROR ANALYSIS</span>
+  <div>
+    <div class="mod-title">Where Did We Miss Most? Which Videos &amp; Cameras Were Most Challenging?</div>
+    <div class="mod-desc">Attack-subtype false negative (FN) breakdown and hard-camera autopsy extracted from CSV predictions across all 321 videos</div>
+  </div>
+</div>
+
+<div class="chart-box">
+  <div class="chart-title">Figure 6 — Detection vs. Miss Rates Across 12 Attack Subtypes (Module 03: 25-Fold LOCO-CV, 296 Forged Videos)</div>
+  <svg viewBox="0 0 680 232" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" style="display:block;">
+    <!-- Plot area x=215..555 (width 340 = 100%) -->
+    <g stroke="#e2e8f0" stroke-width="1">
+      <line x1="215" y1="10" x2="215" y2="206" stroke="#94a3b8"/>
+      <line x1="300" y1="10" x2="300" y2="206"/>
+      <line x1="385" y1="10" x2="385" y2="206"/>
+      <line x1="470" y1="10" x2="470" y2="206"/>
+      <line x1="555" y1="10" x2="555" y2="206"/>
+    </g>
+    <g font-size="7.8" fill="#64748b" text-anchor="middle">
+      <text x="215" y="218">0%</text><text x="300" y="218">25%</text>
+      <text x="385" y="218">50%</text><text x="470" y="218">75%</text><text x="555" y="218">100% Recall</text>
+    </g>
+
+    <!-- 12 rows, spacing 16px, y starting 13 -->
+    <g font-size="7.8" fill="#1e293b" text-anchor="end">
+      <text x="208" y="22.5">region_freezing / partial_pure</text>
+      <text x="208" y="38.5">region_freezing / partial_noisy</text>
+      <text x="208" y="54.5">region_freezing / full_pure</text>
+      <text x="208" y="70.5">region_freezing / full_noisy</text>
+      <text x="208" y="86.5">temporal_looping / partial_forward</text>
+      <text x="208" y="102.5">temporal_looping / partial_pingpong</text>
+      <text x="208" y="118.5">frame_freezing / partial_noisy</text>
+      <text x="208" y="134.5">frame_freezing / partial_pure</text>
+      <text x="208" y="150.5">frame_freezing / full_pure</text>
+      <text x="208" y="166.5">frame_freezing / full_noisy</text>
+      <text x="208" y="182.5">temporal_looping / full_forward</text>
+      <text x="208" y="198.5">temporal_looping / full_pingpong</text>
+    </g>
+
+    <!-- Stacked bars: caught (left, green/blue) + missed (right, soft red) totaling 340px -->
+    <!-- 1. RF partial_pure: 28% (95.2px) caught, 72% (244.8px) FN -->
+    <rect x="215" y="14"  width="95.2"  height="11" fill="#059669" rx="1"/><rect x="310.2" y="14"  width="244.8" height="11" fill="#fca5a5" rx="1"/>
+    <!-- 2. RF partial_noisy: 32% (108.8px) -->
+    <rect x="215" y="30"  width="108.8" height="11" fill="#059669" rx="1"/><rect x="323.8" y="30"  width="231.2" height="11" fill="#fca5a5" rx="1"/>
+    <!-- 3. RF full_pure: 48% (163.2px) -->
+    <rect x="215" y="46"  width="163.2" height="11" fill="#059669" rx="1"/><rect x="378.2" y="46"  width="176.8" height="11" fill="#fca5a5" rx="1"/>
+    <!-- 4. RF full_noisy: 56% (190.4px) -->
+    <rect x="215" y="62"  width="190.4" height="11" fill="#059669" rx="1"/><rect x="405.4" y="62"  width="149.6" height="11" fill="#fca5a5" rx="1"/>
+    <!-- 5. TL partial_fwd: 58.3% (198.2px) -->
+    <rect x="215" y="78"  width="198.2" height="11" fill="#2563eb" rx="1"/><rect x="413.2" y="78"  width="141.8" height="11" fill="#fde68a" rx="1"/>
+    <!-- 6. TL partial_pp: 58.3% (198.2px) -->
+    <rect x="215" y="94"  width="198.2" height="11" fill="#2563eb" rx="1"/><rect x="413.2" y="94"  width="141.8" height="11" fill="#fde68a" rx="1"/>
+    <!-- 7. FF partial_noisy: 72% (244.8px) -->
+    <rect x="215" y="110" width="244.8" height="11" fill="#2563eb" rx="1"/><rect x="459.8" y="110" width="95.2"  height="11" fill="#fde68a" rx="1"/>
+    <!-- 8. FF partial_pure: 96% (326.4px) -->
+    <rect x="215" y="126" width="326.4" height="11" fill="#059669" rx="1"/><rect x="541.4" y="126" width="13.6"  height="11" fill="#fde68a" rx="1"/>
+    <!-- 9-12: 100% (340px) -->
+    <rect x="215" y="142" width="340" height="11" fill="#059669" rx="1"/>
+    <rect x="215" y="158" width="340" height="11" fill="#059669" rx="1"/>
+    <rect x="215" y="174" width="340" height="11" fill="#059669" rx="1"/>
+    <rect x="215" y="190" width="340" height="11" fill="#059669" rx="1"/>
+
+    <!-- Right-side exact counts -->
+    <g font-size="7.5" font-weight="700">
+      <text x="562" y="22.5" fill="#991b1b">FN: 18/25 (72% missed)</text>
+      <text x="562" y="38.5" fill="#991b1b">FN: 17/25 (68% missed)</text>
+      <text x="562" y="54.5" fill="#b91c1c">FN: 13/25 (52% missed)</text>
+      <text x="562" y="70.5" fill="#b91c1c">FN: 11/25 (44% missed)</text>
+      <text x="562" y="86.5" fill="#92400e">FN: 10/24 (42% missed)</text>
+      <text x="562" y="102.5" fill="#92400e">FN: 10/24 (42% missed)</text>
+      <text x="562" y="118.5" fill="#92400e">FN: 7/25 (28% missed)</text>
+      <text x="562" y="134.5" fill="#047857">FN: 1/25 (96% caught)</text>
+      <text x="562" y="150.5" fill="#047857">0 FN (100% caught)</text>
+      <text x="562" y="166.5" fill="#047857">0 FN (100% caught)</text>
+      <text x="562" y="182.5" fill="#047857">0 FN (100% caught)</text>
+      <text x="562" y="198.5" fill="#047857">0 FN (100% caught)</text>
+    </g>
+    <g font-size="7.6" fill="#1e293b">
+      <rect x="215" y="223" width="9" height="7" fill="#059669"/><text x="228" y="229.5">Caught (TP)</text>
+      <rect x="305" y="223" width="9" height="7" fill="#fca5a5"/><text x="318" y="229.5">Missed — Critical (region_freezing)</text>
+      <rect x="495" y="223" width="9" height="7" fill="#fde68a"/><text x="508" y="229.5">Missed — Partial (partial)</text>
+    </g>
+  </svg>
+</div>
+
+<div class="two-col-eq">
+  <div>
+    <h3>1) Most Challenging Authentic Cameras (FP)</h3>
+    <table class="compact-tbl">
+      <thead><tr><th>Camera</th><th>Characteristic</th><th>Why It Triggered FP?</th></tr></thead>
+      <tbody>
+        <tr class="row-bad">
+          <td><strong>video-11</strong></td>
+          <td>6.0 FPS (sole low-FPS)</td>
+          <td>In 25-Fold &amp; 5-Fold: <span class="code">strict_sec=1.50s &gt; 1.31s</span>; at 6 FPS, just 9 frames span 1.5s.</td>
+        </tr>
+        <tr class="row-bad">
+          <td><strong>video-16</strong></td>
+          <td>30 FPS (empty scene)</td>
+          <td>No motion at all in the live feed; <span class="code">NCC=0.999694 &gt; 0.999578</span> mistaken for freeze.</td>
+        </tr>
+        <tr class="row-warn">
+          <td><strong>video-23</strong></td>
+          <td>30 FPS (720×1280)</td>
+          <td>Borderline miss only in 5-Fold (<span class="code">coh=0.1526 &lt; 0.1558</span>); passed in 25-Fold.</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="callout green">
+      <strong>Core Strength:</strong> Across all 4 full-frame attack subtypes (<span class="code">FF full_pure/noisy</span> and <span class="code">TL full_forward/pingpong</span>), not a single forged video was missed out of <strong>98/98 (100.0%)</strong> across all 25 cameras!
+    </div>
+  </div>
+  <div>
+    <h3>2) Cameras With Most Missed Forgeries (LOCO-CV FN)</h3>
+    <table class="compact-tbl">
+      <thead><tr><th>Camera</th><th class="num">Missed (FN)</th><th class="num">Recall</th><th>Primary Cause</th></tr></thead>
+      <tbody>
+        <tr class="row-warn"><td><strong>video-19</strong></td><td class="num">5 / 8</td><td class="num">37.5%</td><td>Short vertical clip (733 frames), RF=0%</td></tr>
+        <tr class="row-warn"><td><strong>video-5</strong></td><td class="num">7 / 12</td><td class="num">41.7%</td><td>High-motion scene, RF=0%, partial TL</td></tr>
+        <tr class="row-warn"><td><strong>video-13</strong></td><td class="num">7 / 12</td><td class="num">41.7%</td><td>Noisy/active scene, partial FF &amp; RF</td></tr>
+        <tr class="row-warn"><td><strong>video-20</strong></td><td class="num">7 / 12</td><td class="num">41.7%</td><td>Busy live traffic, RF=0%</td></tr>
+        <tr><td><strong>v1, v9, v10, v18</strong></td><td class="num">6 / 12</td><td class="num">50.0%</td><td>RF=0% across all 4 + partial TL</td></tr>
+      </tbody>
+    </table>
+    <div class="callout amber">
+      <strong>Root Cause of the 87 Misses:</strong> Of the 87 missed forgeries, <strong>59 (67.8%)</strong> come from <span class="code">region_freezing</span> alone and <strong>20 (23.0%)</strong> from <span class="code">partial_looping</span>. Because 85%–90% of the frame remains authentic and active, single global thresholds cannot isolate these localized manipulations.
+    </div>
+  </div>
+</div>
+
+<div class="callout blue" style="margin-top:6px;">
+  <strong>Next Step (Module 05 — Supervised Machine Learning):</strong> The One-Class decision tree achieved <strong>100.0%</strong> on full-frame attacks and <strong>92.0%–100.0%</strong> on authentic footage. To close the remaining gap on <span class="code">region_freezing</span> (67.8% of all FNs) and <span class="code">partial_looping</span>, the next stage evaluates <strong>Module 05</strong> (<span class="code">05_logistic_regression</span>) followed by <strong>Random Forest</strong> on the exact same 25-Fold LOCO-CV &amp; 5-Fold Group CV benchmark, combining multiple subtle cues jointly.
+</div>
+
+<div class="page-foot">
+  <span>04-Decision-Engine — Comprehensive Report (Modules 01–04)</span>
+  <span>Page 6 / 8 — Deep Error Analysis &amp; Hard Videos</span>
+</div>
+
+<!-- ==================== PAGE 7: APPENDIX 1 — CSV SCHEMA & 7 FEATURE MODULES ==================== -->
+<div class="page-break"></div>
+
+<div class="module-banner m5">
+  <span class="mod-tag">APPENDIX 1</span>
+  <div>
+    <div class="mod-title">CSV Data Schema &amp; 7 Forensic Feature Extraction Modules (142 Columns)</div>
+    <div class="mod-desc">Concise summary of the 9 metadata columns + 133 numerical features exported per video by the 03-Forgery-Detection engine</div>
+  </div>
+</div>
+
+<h2>1. CSV File Structure (9 Metadata Columns + 133 Numerical Features = 142 Columns)</h2>
+<div class="callout">
+  <strong>9 Metadata Columns (Video Identity &amp; Ground Truth):</strong>
+  <span class="code">video_group</span> (camera ID, e.g., <em>video-1</em>),
+  <span class="code">filename</span> (file name),
+  <span class="code">label</span> (<em>0 = Authentic, 1 = Forged</em>),
+  <span class="code">attack_type</span> (<em>authentic / frame_freezing / region_freezing / temporal_looping</em>),
+  <span class="code">subtype</span> (<em>full_pure, partial_noisy, partial_forward</em>, etc.),
+  <span class="code">width, height, fps, actual_frames</span> (resolution, frame rate, and total processed frames).<br>
+  <strong>Column Suffix Key:</strong>
+  <span class="code">_mean</span> = video-wide average &nbsp;|&nbsp;
+  <span class="code">_std</span> = standard deviation (variability) &nbsp;|&nbsp;
+  <span class="code">_min / _max</span> = minimum / maximum frame value &nbsp;|&nbsp;
+  <span class="code">_z</span> = standardized deviation (Z-score) &nbsp;|&nbsp;
+  <span class="code">_ratio</span> = proportion [0–1] &nbsp;|&nbsp;
+  <span class="code">_sec</span> = seconds.
+</div>
+
+<h2>2. The 7 Feature Extraction Modules, Formulas, and CSV Columns (133 Features)</h2>
+<table class="compact-tbl">
+  <thead>
+    <tr>
+      <th style="width:15%;">Module &amp; Prefix</th>
+      <th class="num" style="width:6%;">Count</th>
+      <th style="width:27%;">Core Mathematical Formula / Method</th>
+      <th style="width:37%;">Key CSV Features &amp; Physical Meaning</th>
+      <th style="width:15%;">Decision Module Usage</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>1. Frame Similarity</strong><br><span class="code">fs_*</span></td>
+      <td class="num"><strong>30</strong></td>
+      <td>
+        MAE = (1/N)∑|Y<sub>t</sub>−Y<sub>t−1</sub>|<br>
+        MSE = (1/N)∑(Y<sub>t</sub>−Y<sub>t−1</sub>)<sup>2</sup><br>
+        PSNR, 11×11 SSIM, NCC, 16×16 loop matrix
+      </td>
+      <td>
+        <span class="code">fs_mae/mse/psnr/ssim/ncc_*</span> (inter-frame similarity),
+        <span class="code">fs_exact_dup_ratio</span> (bit-identical frames),
+        <span class="code">fs_near_dup_ratio</span> (near-duplicate ratio),
+        <span class="code">fs_loop_forward/pingpong_*</span> (forward/ping-pong loop length).
+      </td>
+      <td><strong>M1:</strong> Branch 4, 8<br><strong>M2–04:</strong> Branch 1, 2</td>
+    </tr>
+    <tr>
+      <td><strong>2. Temporal Analysis</strong><br><span class="code">ta_*</span></td>
+      <td class="num"><strong>22</strong></td>
+      <td>
+        D<sub>1</sub> = |Y<sub>t</sub>−Y<sub>t−1</sub>|, D<sub>2</sub> = |D<sub>1,t</sub>−D<sub>1,t−1</sub>|<br>
+        Histogram L1 distance, Lag-1 autocorrelation,<br>
+        I-Frame / PB-Frame diff ratio, PTS Δt
+      </td>
+      <td>
+        <span class="code">ta_d1_*</span> (1st-order diff), <span class="code">ta_d2_*</span> (acceleration/jumps),
+        <span class="code">ta_hist_l1_*</span> (luminance histogram shift),
+        <span class="code">ta_iframe_diff_ratio</span> (GOP I-frame jump),
+        <span class="code">ta_dt_std</span> (timestamp jitter).
+      </td>
+      <td><strong>M1:</strong> Branch 6 (dropped)<br><strong>M2–04:</strong> Unused<br><strong>M5+ ML:</strong> Ready</td>
+    </tr>
+    <tr>
+      <td><strong>3. Motion Analysis</strong><br><span class="code">ma_*</span></td>
+      <td class="num"><strong>19</strong></td>
+      <td>
+        Farneback Dense Optical Flow (u, v):<br>
+        Speed M = √(u<sup>2</sup>+v<sup>2</sup>),<br>
+        Directional coherence R = |∑(u,v)| / ∑M
+      </td>
+      <td>
+        <span class="code">ma_flow_mag_*</span> (mean motion speed),
+        <span class="code">ma_flow_peak_*</span> (peak velocity),
+        <span class="code">ma_active_ratio_*</span> (moving-pixel ratio),
+        <span class="code">ma_coherence_*</span> (motion directional alignment),
+        <span class="code">ma_zero_motion_ratio</span> (zero-motion ratio).
+      </td>
+      <td><strong>M1:</strong> Branch 5, 8<br><strong>M2–04:</strong> Branch 3, 4</td>
+    </tr>
+    <tr>
+      <td><strong>4. Static Interval</strong><br><span class="code">si_*</span></td>
+      <td class="num"><strong>18</strong></td>
+      <td>
+        Strict freeze: raw MAE &lt; 0.05<br>
+        Structural freeze: Gauss 5×5 MAE &lt; 0.08<br>
+        Noise suppression: raw/blur, 4×4 grid
+      </td>
+      <td>
+        <span class="code">si_longest_strict_sec</span> (longest pure freeze, s),
+        <span class="code">si_longest_struct_ratio</span> (noisy freeze ratio),
+        <span class="code">si_noise_suppression_*</span> (synthetic noise trace),
+        <span class="code">si_region_*</span> (4×4 block regional freeze contrast).
+      </td>
+      <td><strong>M1:</strong> Branch 1, 7<br><strong>M2–04:</strong> Branch 6, 7</td>
+    </tr>
+    <tr>
+      <td><strong>5. Variogram Analysis</strong><br><span class="code">va_*</span></td>
+      <td class="num"><strong>13</strong></td>
+      <td>
+        Temporal: γ(τ) = (1/2N)∑(Y<sub>t</sub>−Y<sub>t−τ</sub>)<sup>2</sup><br>
+        τ ∈ {1, 2, 4, 8} frames; Spatial h ∈ {1, 2, 4} px;<br>
+        Hurst slope &amp; growth ratio γ(8)/γ(1)
+      </td>
+      <td>
+        <span class="code">va_temp_lag1/2/4/8_mean</span> (multi-lag temporal variance),
+        <span class="code">va_temp_growth_8_1</span> (variance growth),
+        <span class="code">va_temp_nugget_ratio</span> (noise-floor ratio),
+        <span class="code">va_spatial_h1/2/4_*</span> (intra-frame texture roughness).
+      </td>
+      <td><strong>M1:</strong> None<br><strong>M2–04:</strong> Branch 5 (New!)</td>
+    </tr>
+    <tr>
+      <td><strong>6. Residual Analysis</strong><br><span class="code">ra_*</span></td>
+      <td class="num"><strong>17</strong></td>
+      <td>
+        Residual R<sub>t</sub> = Y<sub>t</sub> − Median<sub>3×3</sub>(Y<sub>t</sub>)<br>
+        Energy E<sub>t</sub> = (1/N)∑R<sub>t</sub><sup>2</sup>,<br>
+        Consecutive residual diff &amp; NCC(R<sub>t</sub>, R<sub>t−1</sub>)
+      </td>
+      <td>
+        <span class="code">ra_energy_*</span> (high-frequency edge/texture energy),
+        <span class="code">ra_kurtosis_*</span> (peakedness/compression trace),
+        <span class="code">ra_temp_diff_*</span> (residual jumps),
+        <span class="code">ra_temp_corr_*</span> (consecutive residual correlation).
+      </td>
+      <td><strong>M1:</strong> Branch 3 (dropped)<br><strong>M2–04:</strong> Unused<br><strong>M5+ ML:</strong> Ready</td>
+    </tr>
+    <tr>
+      <td><strong>7. Camera Noise</strong><br><span class="code">cn_*</span></td>
+      <td class="num"><strong>14</strong></td>
+      <td>
+        Wiener noise W<sub>t</sub> = Y<sub>t</sub> − Wiener<sub>5×5</sub>(Y<sub>t</sub>)<br>
+        Consecutive NCC(W<sub>t</sub>, W<sub>t−1</sub>),<br>
+        Cumulative PRNU fingerprint correlation
+      </td>
+      <td>
+        <span class="code">cn_noise_std_*</span> (sensor noise strength),
+        <span class="code">cn_consec_corr_*</span> (consecutive noise corr &amp; std),
+        <span class="code">cn_prnu_corr_*</span> (camera fingerprint consistency),
+        <span class="code">cn_spatial_block_cv_*</span> (4×4 block noise spread).
+      </td>
+      <td><strong>M1:</strong> Branch 2, 4, 8<br><strong>M2–04:</strong> Branch 8</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="callout blue">
+  <strong>Key Architectural Note:</strong> All 7 feature modules are computed in a single streaming pass by <span class="code">03-Forgery-Detection</span> (directly over FFmpeg's raw Y-plane) and exported into 142-column CSV tables. In the decision stage (<span class="code">04-Decision-Engine</span>), Modules 02–04 rely on <strong>8 camera-agnostic features</strong> selected from the 5 most reliable modules, while the remaining 125 features (especially <span class="code">ta_*</span>, <span class="code">ra_*</span>, <span class="code">cn_prnu_*</span>, and <span class="code">si_region_*</span>) remain ready in CSV for Module 05+ supervised ML models.
+</div>
+
+<div class="page-foot">
+  <span>04-Decision-Engine — Comprehensive Report (Modules 01–04)</span>
+  <span>Page 7 / 8 — Appendix 1: CSV Schema &amp; 7 Feature Modules</span>
+</div>
+
+<!-- ==================== PAGE 8: APPENDIX 2 — DECISION BRANCH FORMULA & INTERPRETATION GUIDE ==================== -->
+<div class="page-break"></div>
+
+<div class="module-banner m2">
+  <span class="mod-tag">APPENDIX 2</span>
+  <div>
+    <div class="mod-title">Decision Tree Branches: Formula, Physical Meaning &amp; Module Usage Guide</div>
+    <div class="mod-desc">What each branch measures, how high/low values map to forensic phenomena, and which modules use each branch</div>
+  </div>
+</div>
+
+<h2>1. Active 8 Branches — Camera-Agnostic Rules Used in Modules 02, 03, and 04</h2>
+<table class="compact-tbl">
+  <thead>
+    <tr>
+      <th class="num" style="width:5%;">Branch</th>
+      <th style="width:20%;">CSV Column &amp; Module</th>
+      <th style="width:25%;">Mathematical Formula</th>
+      <th style="width:37%;">What It Measures &amp; Forensic Meaning</th>
+      <th class="num" style="width:13%;">Usage</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td class="num"><strong>B1</strong></td>
+      <td><span class="code">fs_ncc_mean</span><br><small>FrameSimilarity</small></td>
+      <td>(1/T)∑ [ ∑(Y<sub>t</sub>−μ<sub>t</sub>)(Y<sub>t−1</sub>−μ<sub>t−1</sub>) / (σ<sub>t</sub>σ<sub>t−1</sub>) ]</td>
+      <td><strong>Inter-frame similarity ceiling.</strong> Approaching 1 excessively (&gt;0.9997) indicates frame duplication or freezing.</td>
+      <td class="num"><span class="badge b-ok">M2, M3, M4</span></td>
+    </tr>
+    <tr>
+      <td class="num"><strong>B2</strong></td>
+      <td><span class="code">fs_near_dup_ratio</span><br><small>FrameSimilarity</small></td>
+      <td>(# frames with MAE &lt; 0.5 and SSIM &gt; 0.998) / Total frames</td>
+      <td><strong>Near-duplicate frame ratio.</strong> When ~89%+ of a video consists of nearly identical frames, it strongly signals freezing/looping.</td>
+      <td class="num"><span class="badge b-ok">M2, M3, M4</span></td>
+    </tr>
+    <tr>
+      <td class="num"><strong>B3</strong></td>
+      <td><span class="code">ma_coherence_std</span><br><small>MotionAnalysis</small></td>
+      <td>Std( R<sub>t</sub> ), &nbsp; R<sub>t</sub> = |∑(u,v)| / ∑√(u<sup>2</sup>+v<sup>2</sup>)</td>
+      <td><strong>Motion directional-coherence variability.</strong> Real video exhibits varying directional coherence; freezing/looping collapses std (&lt;0.112).</td>
+      <td class="num"><span class="badge b-ok">M2, M3, M4</span></td>
+    </tr>
+    <tr>
+      <td class="num"><strong>B4</strong></td>
+      <td><span class="code">ma_coherence_mean</span><br><small>MotionAnalysis</small></td>
+      <td>(1/T) ∑ R<sub>t</sub> &nbsp; (optical flow vector alignment)</td>
+      <td><strong>Mean directional alignment.</strong> Very low values (&lt;0.153) indicate random noise or freezing rather than coherent physical motion.</td>
+      <td class="num"><span class="badge b-info">M1 + M2–04</span></td>
+    </tr>
+    <tr>
+      <td class="num"><strong>B5</strong></td>
+      <td><span class="code">va_temp_lag1_mean</span><br><small>VariogramAnalysis</small></td>
+      <td>(1/T) ∑ [ (1/2N) ∑(Y<sub>t</sub> − Y<sub>t−1</sub>)<sup>2</sup> ]</td>
+      <td><strong>Temporal semivariogram (Lag-1).</strong> Consecutive-frame variance; dropping below the natural sensor floor (&lt;0.389) indicates freezing.</td>
+      <td class="num"><span class="badge b-ok">M2, M3, M4</span></td>
+    </tr>
+    <tr>
+      <td class="num"><strong>B6</strong></td>
+      <td><span class="code">si_longest_strict_sec</span><br><small>StaticInterval</small></td>
+      <td>max(consecutive MAE &lt; 0.05 run length) / FPS</td>
+      <td><strong>Continuous pure freeze duration (s).</strong> Over 2 seconds of zero pixel-level change is a definitive pure freeze signature.</td>
+      <td class="num"><span class="badge b-info">M1 + M2–04</span></td>
+    </tr>
+    <tr>
+      <td class="num"><strong>B7</strong></td>
+      <td><span class="code">si_longest_struct_ratio</span><br><small>StaticInterval</small></td>
+      <td>max(Gauss 5×5 MAE &lt; 0.08 run length) / Total frames</td>
+      <td><strong>Noisy structural freeze ratio (FPS-invariant).</strong> Blurs out injected synthetic noise to catch noisy freezes reliably.</td>
+      <td class="num"><span class="badge b-ok">M2, M3, M4</span></td>
+    </tr>
+    <tr>
+      <td class="num"><strong>B8</strong></td>
+      <td><span class="code">cn_consec_corr_std</span><br><small>CameraNoise</small></td>
+      <td>Std( NCC(W<sub>t</sub>, W<sub>t−1</sub>) ), &nbsp; W<sub>t</sub> = Y<sub>t</sub> − Wiener(Y<sub>t</sub>)</td>
+      <td><strong>Sensor-noise correlation dispersion.</strong> Extremely low std (&lt;0.0065) indicates the sensor noise pattern is locked/frozen.</td>
+      <td class="num"><span class="badge b-info">M1 + M2–04</span></td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>2. Branches Used in Module 01 and Subsequently Removed (Why Were They Disabled?)</h2>
+<table class="compact-tbl">
+  <thead>
+    <tr>
+      <th style="width:21%;">CSV Column (Legacy Branch)</th>
+      <th style="width:25%;">Mathematical Formula</th>
+      <th style="width:39%;">What It Measured &amp; Why It Was Removed</th>
+      <th class="num" style="width:15%;">Module 01 FP</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr class="row-bad">
+      <td><span class="code">cn_consec_corr_min_z</span><br><small>Old Branch 2 (CameraNoise)</small></td>
+      <td>(μ<sub>r</sub> − min(r<sub>t</sub>)) / σ<sub>r</sub><br><small>r<sub>t</sub> = consecutive noise NCC</small></td>
+      <td>Searched for the sharpest single-frame sensor noise break; however, sudden vehicle/lighting changes in real CCTV also produced Z-scores of 10–24.</td>
+      <td class="num"><span class="badge b-fp">10 / 18 FP</span></td>
+    </tr>
+    <tr class="row-bad">
+      <td><span class="code">ta_iframe_diff_ratio</span><br><small>Old Branch 6 (Temporal)</small></td>
+      <td>Mean(I-Frame diff) / Mean(P,B-Frame diff)</td>
+      <td>Targeted ghost jumps in GOP encoding; however, several authentic camera encoders naturally yielded ratios between 10 and 117.</td>
+      <td class="num"><span class="badge b-fp">7 / 18 FP</span></td>
+    </tr>
+    <tr class="row-bad">
+      <td><span class="code">ra_temp_corr_min_z</span><br><small>Old Branch 3 (Residual)</small></td>
+      <td>(μ<sub>c</sub> − min(c<sub>t</sub>)) / σ<sub>c</sub><br><small>c<sub>t</sub> = consecutive residual NCC</small></td>
+      <td>Targeted single-frame splice seams in high-frequency residuals; excessive sensitivity to single-frame transients triggered frequent FPs.</td>
+      <td class="num"><span class="badge b-fp">6 / 18 FP</span></td>
+    </tr>
+    <tr>
+      <td><span class="code">si_region_max_struct</span> &amp; <span class="code">fs_ssim_mean</span><br><small>Old Branches 7 &amp; 8</small></td>
+      <td>4×4 block max freeze ratio &amp; triple compound rule</td>
+      <td>Designed for regional freezing and partial looping; however, triggered FPs on empty-corner (<span class="code">v8</span>) and static (<span class="code">v21</span>) real cameras and was replaced by cleaner single-feature branches.</td>
+      <td class="num"><span class="badge b-warn">2 / 18 FP</span></td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="callout green">
+  <strong>Summary — Feature Design Philosophy Across Modules:</strong>
+  <strong>Module 01</strong> relied on single-frame extreme Z-scores and stalled at 16.7% Specificity.
+  <strong>Modules 02, 03, and 04</strong> use exclusively <strong>8 robust video-level branches</strong> measuring continuity, ratios, dispersion, and semivariograms, lifting Specificity to 88.0%–100.0%.
+  <strong>Module 05+ (Supervised ML)</strong> will combine all 133 CSV features (especially localized <span class="code">si_region_*</span> and <span class="code">ra_*</span> cues) with learned weights to close the remaining <span class="code">region_freezing</span> gap.
+</div>
+
+<div class="page-foot">
+  <span>04-Decision-Engine — Comprehensive Report (Modules 01–04)</span>
+  <span>Page 8 / 8 — Appendix 2: Decision Branch Formulas &amp; Interpretation Guide</span>
+</div>
+
+</body>
+</html>

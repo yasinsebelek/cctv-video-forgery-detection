@@ -42,15 +42,15 @@ def save_manipulation_timeline_graph(
 
         if method == "temporal_looping":
             bar_color = "#dc2626"
-            tag = f"Sahte ({rep.get('loop_mode')})"
+            tag = f"Forged ({rep.get('loop_mode')})"
         elif method == "frame_freezing":
             is_noisy = rep.get("noise_mode") == "noisy"
             bar_color = "#b91c1c" if is_noisy else "#dc2626"
-            tag = "Donmuş (Gürültülü)" if is_noisy else "Donmuş (Saf)"
+            tag = "Frozen (Noisy)" if is_noisy else "Frozen (Pure)"
         else:
             is_noisy = rep.get("noise_mode") == "noisy"
             bar_color = "#7c3aed" if is_noisy else "#ea580c"
-            tag = "Bölgesel + Gürültü" if is_noisy else "Bölgesel (Saf)"
+            tag = "Region + Noise" if is_noisy else "Region (Pure)"
 
         for seg in rep.get("manipulated_intervals", []):
             s = float(seg["start_time_sec"])
@@ -91,37 +91,37 @@ def save_manipulation_timeline_graph(
     ax.set_yticks(list(range(n - 1, -1, -1)))
     ax.set_yticklabels(y_labels, fontsize=9.5, fontweight="bold")
     ax.set_xlim(0, max(duration_sec, 1.0))
-    ax.set_xlabel("Zaman (saniye)", fontsize=10, fontweight="bold")
+    ax.set_xlabel("Time (seconds)", fontsize=10, fontweight="bold")
     ax.grid(True, axis="x", linestyle=":", alpha=0.45)
 
     if method == "temporal_looping":
         handles = [
-            mpatches.Patch(color="#3b82f6", alpha=0.80, label="Orijinal Gerçek Kısım"),
-            mpatches.Patch(color="#dc2626", alpha=0.92, label="Manipüle Edilen Kısım (Döngü)"),
-            mpatches.Patch(facecolor="#22c55e", edgecolor="#15803d", linestyle="--", linewidth=1.8, alpha=0.45, label="Kaynak Alınan Durağan Kesit (3-5s)"),
+            mpatches.Patch(color="#3b82f6", alpha=0.80, label="Authentic Segment"),
+            mpatches.Patch(color="#dc2626", alpha=0.92, label="Manipulated Segment (Loop)"),
+            mpatches.Patch(facecolor="#22c55e", edgecolor="#15803d", linestyle="--", linewidth=1.8, alpha=0.45, label="Source Static Segment (3-5s)"),
         ]
-        title = f"{video_name} — Temporal Frame Looping Ground-Truth Özeti"
+        title = f"{video_name} — Temporal Frame Looping Ground-Truth Summary"
     elif method == "frame_freezing":
         handles = [
-            mpatches.Patch(color="#3b82f6", alpha=0.80, label="Orijinal Gerçek Kısım"),
-            mpatches.Patch(color="#dc2626", alpha=0.92, label="Dondurulmuş Kısım (Saf)"),
-            mpatches.Patch(color="#b91c1c", alpha=0.92, label="Dondurulmuş Kısım (+ Sensör Gürültüsü)"),
-            mlines.Line2D([], [], color="#15803d", linestyle="--", marker="D", markerfacecolor="#22c55e", markersize=6, linewidth=2.0, label="Kaynak Alınan Durağan Kare"),
+            mpatches.Patch(color="#3b82f6", alpha=0.80, label="Authentic Segment"),
+            mpatches.Patch(color="#dc2626", alpha=0.92, label="Frozen Segment (Pure)"),
+            mpatches.Patch(color="#b91c1c", alpha=0.92, label="Frozen Segment (+ Sensor Noise)"),
+            mlines.Line2D([], [], color="#15803d", linestyle="--", marker="D", markerfacecolor="#22c55e", markersize=6, linewidth=2.0, label="Source Static Frame"),
         ]
-        title = f"{video_name} — Single Frame Freezing Ground-Truth Özeti"
+        title = f"{video_name} — Single Frame Freezing Ground-Truth Summary"
     else:
         handles = [
-            mpatches.Patch(color="#3b82f6", alpha=0.80, label="Orijinal Gerçek Kısım"),
-            mpatches.Patch(color="#ea580c", alpha=0.92, label="Bölgesel Dondurma (Saf)"),
-            mpatches.Patch(color="#7c3aed", alpha=0.92, label="Bölgesel Dondurma (+ Gürültü & Işık)"),
-            mlines.Line2D([], [], color="#15803d", linestyle="--", marker="D", markerfacecolor="#22c55e", markersize=6, linewidth=2.0, label="Kaynak Durağan Kare"),
+            mpatches.Patch(color="#3b82f6", alpha=0.80, label="Authentic Segment"),
+            mpatches.Patch(color="#ea580c", alpha=0.92, label="Region Freezing (Pure)"),
+            mpatches.Patch(color="#7c3aed", alpha=0.92, label="Region Freezing (+ Noise & Illum.)"),
+            mlines.Line2D([], [], color="#15803d", linestyle="--", marker="D", markerfacecolor="#22c55e", markersize=6, linewidth=2.0, label="Source Static Frame"),
         ]
         roi_str = (
-            f" (ROI=({roi_info['x']}, {roi_info['y']}, {roi_info['w']}x{roi_info['h']}) | Alan=%{roi_info['area_ratio'] * 100:.1f})"
+            f" (ROI=({roi_info['x']}, {roi_info['y']}, {roi_info['w']}x{roi_info['h']}) | Area={roi_info['area_ratio'] * 100:.1f}%)"
             if roi_info
             else ""
         )
-        title = f"{video_name} — Region Freezing Ground-Truth Özeti{roi_str}"
+        title = f"{video_name} — Region Freezing Ground-Truth Summary{roi_str}"
 
     ax.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5, 1.18), ncol=len(handles), fontsize=8.4, framealpha=0.95)
     fig.suptitle(title, fontsize=12.0, fontweight="bold", y=0.99)
@@ -165,19 +165,19 @@ def save_region_preview_image(
     axes[0].add_patch(
         mpatches.Rectangle((x, y), w, h, linewidth=2.2, edgecolor="#ef4444", facecolor="none", linestyle="--")
     )
-    axes[0].set_title(f"Orijinal Kare (#{preview_frame_idx}, {preview_time_sec:.1f}s)", fontsize=10.5, fontweight="bold")
+    axes[0].set_title(f"Original Frame (#{preview_frame_idx}, {preview_time_sec:.1f}s)", fontsize=10.5, fontweight="bold")
     axes[0].axis("off")
 
     axes[1].imshow(forged_rgb)
-    axes[1].set_title("Bölgesel Dondurma Sonrası (Dikişsiz)", fontsize=10.5, fontweight="bold")
+    axes[1].set_title("After Region Freezing (Seamless)", fontsize=10.5, fontweight="bold")
     axes[1].axis("off")
 
     axes[2].imshow(binary_mask, cmap="gray", vmin=0, vmax=255)
-    axes[2].set_title(f"Ground-Truth Maske (Alan: %{roi_info['area_ratio'] * 100:.1f})", fontsize=10.5, fontweight="bold")
+    axes[2].set_title(f"Ground-Truth Mask (Area: {roi_info['area_ratio'] * 100:.1f}%)", fontsize=10.5, fontweight="bold")
     axes[2].axis("off")
 
     fig.suptitle(
-        f"{video_name} — Region Freezing Önizleme | ROI=({x}, {y}, {w}x{h}) [{roi_info['selection_mode']}]",
+        f"{video_name} — Region Freezing Preview | ROI=({x}, {y}, {w}x{h}) [{roi_info['selection_mode']}]",
         fontsize=12.0,
         fontweight="bold",
         y=0.98,

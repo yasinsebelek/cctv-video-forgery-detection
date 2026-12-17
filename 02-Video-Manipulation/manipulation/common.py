@@ -21,7 +21,7 @@ def extract_motion_block(analysis: Dict[str, Any]) -> Dict[str, Any]:
         return final_block["analysis"]
     if "initial_motion_analysis" in stages:
         return stages["initial_motion_analysis"]
-    raise ValueError("Faz 1 JSON dosyasında hareket analizi bilgisi bulunamadı.")
+    raise ValueError("Motion analysis block not found in Phase 1 JSON file.")
 
 
 def get_longest_static_bounds(analysis: Dict[str, Any], total_frames: int) -> Tuple[int, int]:
@@ -32,12 +32,12 @@ def get_longest_static_bounds(analysis: Dict[str, Any], total_frames: int) -> Tu
         static_list = motion.get("static_intervals", [])
         longest_static = max(static_list, key=lambda x: float(x["duration_sec"]), default=None)
     if not longest_static:
-        raise ValueError("Videoda kaynak olarak kullanılabilecek durağan (statik) aralık bulunamadı.")
+        raise ValueError("No static interval found in video to use as source.")
 
     s_frame = max(0, int(longest_static["start_frame"]))
     e_frame = min(total_frames - 1, int(longest_static["end_frame"]))
     if e_frame < s_frame:
-        raise ValueError("Durağan aralık geçersiz (end_frame < start_frame).")
+        raise ValueError("Invalid static interval (end_frame < start_frame).")
     return s_frame, e_frame
 
 
@@ -94,7 +94,7 @@ def select_target_motion_segment(
     motion_intervals = motion.get("motion_intervals", [])
     if not motion_intervals:
         if required:
-            raise ValueError("Kısmi manipülasyon için videoda hareketli aralık (motion_interval) bulunamadı.")
+            raise ValueError("No motion interval found in video for partial manipulation.")
         return None
 
     best_motion = max(motion_intervals, key=lambda x: float(x["duration_sec"]))
@@ -123,7 +123,7 @@ def select_target_motion_segment(
 
     if t_end <= t_start:
         if required:
-            raise ValueError("Kaynak kesitle çakışmayan geçerli kısmi hareket aralığı seçilemedi.")
+            raise ValueError("Could not select a valid partial motion interval non-overlapping with the source segment.")
         return None
 
     return {

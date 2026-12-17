@@ -5,10 +5,10 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# Derlenen calistirilabilir dosyayi dogrudan bin/ klasorune cikar
+# Output the compiled executable directly into the bin/ directory
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/bin)
 
-# Apple Silicon Homebrew arama yollari
+# Apple Silicon Homebrew search paths
 list(APPEND CMAKE_PREFIX_PATH "/opt/homebrew")
 set(ENV{PKG_CONFIG_PATH} "/opt/homebrew/lib/pkgconfig:$ENV{PKG_CONFIG_PATH}")
 
@@ -20,7 +20,7 @@ pkg_check_modules(FFMPEG REQUIRED IMPORTED_TARGET
     libswscale
 )
 
-# OpenCV'nin yalnizca hafif matematik/goruntu/optik-akis bilesenlerini bagla
+# Link only the lightweight math/image/optical-flow OpenCV components
 find_package(OpenCV REQUIRED COMPONENTS core imgproc video)
 find_package(Threads REQUIRED)
 

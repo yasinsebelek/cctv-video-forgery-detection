@@ -16,11 +16,11 @@ namespace fs = std::filesystem;
 namespace {
 
 void printUsage(const char* prog) {
-    std::cout << "Kullanim: " << prog << " [secenekler]\n"
-              << "  --data <klasor>       Kamera CSV klasoru (varsayilan: ../Dataset/features/cameras)\n"
-              << "  --out-dir <klasor>    Sonuc klasoru (varsayilan: ../Dataset/evaluation/02_adaptive_rule_tree)\n"
-              << "  --fixed-margin        Adaptif sqrt(20/N) yerine sabit marj kullanir\n"
-              << "  --help                Bu yardim mesajini gosterir\n";
+    std::cout << "Usage: " << prog << " [options]\n"
+              << "  --data <dir>          Camera CSV directory (default: ../Dataset/features/cameras)\n"
+              << "  --out-dir <dir>       Output directory (default: ../Dataset/evaluation/02_adaptive_rule_tree)\n"
+              << "  --fixed-margin        Use fixed margin instead of adaptive sqrt(20/N)\n"
+              << "  --help                Show this help message\n";
 }
 
 } // namespace
@@ -42,7 +42,7 @@ int main(int argc, char* argv[]) {
         } else if (arg == "--fixed-margin") {
             adaptive_margin = false;
         } else {
-            std::cerr << "[HATA] Bilinmeyen parametre: " << arg << "\n";
+            std::cerr << "[ERROR] Unknown parameter: " << arg << "\n";
             printUsage(argv[0]);
             return 1;
         }
@@ -51,23 +51,23 @@ int main(int argc, char* argv[]) {
     int file_count = 0;
     const auto all_samples = decision::DatasetLoader::loadDirectory(data_dir, &file_count);
     if (all_samples.empty()) {
-        std::cerr << "[HATA] CSV verisi yuklenemedi: " << data_dir << "\n";
+        std::cerr << "[ERROR] Failed to load CSV data: " << data_dir << "\n";
         return 1;
     }
     const auto all_cams = decision::DatasetLoader::uniqueCameras(all_samples);
 
     std::cout << "====================================================================\n";
-    std::cout << " MODUL 02: IYILESTIRILMIS 8-DALLI KARAR AGACI & KADEMELI VERI ARTISI\n";
+    std::cout << " MODULE 02: IMPROVED 8-BRANCH RULE TREE & PROGRESSIVE DATA SCALING\n";
     std::cout << "====================================================================\n";
-    std::cout << "Veri Klasoru : " << data_dir << " (" << file_count << " dosya | "
-              << all_cams.size() << " kamera | " << all_samples.size() << " video)\n";
-    std::cout << "Marj Modu    : "
-              << (adaptive_margin ? "Orneklem-Uyumlu Adaptif sqrt(20/N)" : "Sabit Marj") << "\n";
-    std::cout << "Aciklama     : Modul 01'de yanlis alarm patlatan 3 kirilgan dal kaldirildi;\n"
-              << "               egitim kameralari 7'den 13'e tek tek artirilarak her adimda\n"
-              << "               esikler yeniden hesaplanip kor test yeniden calistirildi.\n";
+    std::cout << "Data Dir     : " << data_dir << " (" << file_count << " files | "
+              << all_cams.size() << " cameras | " << all_samples.size() << " videos)\n";
+    std::cout << "Margin Mode  : "
+              << (adaptive_margin ? "Sample-Adaptive sqrt(20/N)" : "Fixed Margin") << "\n";
+    std::cout << "Description  : The 3 fragile branches causing false alarms in Module 01 were\n"
+              << "               removed; training cameras were scaled one by one from 7 to 13,\n"
+              << "               recomputing thresholds and re-evaluating blind tests at each step.\n";
 
-    // Ilk 7 egitim kamerasi + her adimda eklenen kameralar (7 -> 8 -> 9 -> 10 -> 11 -> 12 -> 13)
+    // Initial 7 training cameras + cameras added step by step (7 -> 8 -> 9 -> 10 -> 11 -> 12 -> 13)
     const std::vector<std::string> base_7 = {
         "video-1", "video-5", "video-9", "video-16", "video-17", "video-18", "video-24"
     };
@@ -84,7 +84,7 @@ int main(int argc, char* argv[]) {
 
     std::unordered_set<std::string> cur_train_cams(base_7.begin(), base_7.end());
 
-    // Ozet tablo icin her adimin sonuclarini sakla
+    // Store per-step results for the summary table
     struct StepRow {
         int step_num;
         std::string added;
@@ -96,7 +96,7 @@ int main(int argc, char* argv[]) {
     std::vector<StepRow> history;
 
     for (size_t step = 0; step <= progressive_additions.size(); ++step) {
-        std::string added = (step == 0) ? "baz(7k)" : ("+" + progressive_additions[step - 1]);
+        std::string added = (step == 0) ? "base(7c)" : ("+" + progressive_additions[step - 1]);
         if (step > 0) {
             cur_train_cams.insert(progressive_additions[step - 1]);
         }
@@ -109,7 +109,7 @@ int main(int argc, char* argv[]) {
         const int n_tr_cams = static_cast<int>(tr_cam_list.size());
         const int n_te_cams = static_cast<int>(te_cam_list.size());
 
-        // Her artirimda esikleri sifirdan hesapla ve modeli yeniden calistir
+        // Recompute thresholds from scratch and re-evaluate at each increment
         decision::AdaptiveRuleTree model(adaptive_margin);
         model.fit(tr);
 
@@ -122,28 +122,28 @@ int main(int argc, char* argv[]) {
         decision::Evaluator::savePredictionsCsv(out_dir + "/steps/" + step_tag + "_test_predictions.csv", te_m);
 
         std::cout << "\n--------------------------------------------------------------------\n";
-        std::cout << " ADIM #" << (step + 1) << " [" << added << "] | Egitim: "
-                  << n_tr_cams << " kamera (" << tr.size() << " video) -> Kor Test: "
-                  << n_te_cams << " kamera (" << te.size() << " video)\n";
+        std::cout << " STEP #" << (step + 1) << " [" << added << "] | Train: "
+                  << n_tr_cams << " cameras (" << tr.size() << " videos) -> Blind Test: "
+                  << n_te_cams << " cameras (" << te.size() << " videos)\n";
         std::cout << "--------------------------------------------------------------------\n";
         decision::AdaptiveRuleTree::printConfig(std::cout, model.config());
         std::cout << std::fixed << std::setprecision(2);
-        std::cout << "  Egitim Ozeti   : Spec=%" << tr_m.specificity << " (" << tr_m.tn << "/" << (tr_m.tn + tr_m.fp)
-                  << ") | Rec=%" << tr_m.recall << " | BalAcc=%" << tr_m.balanced_accuracy << "\n";
-        std::cout << "  Kor Test Ozeti : Spec=%" << te_m.specificity << " (" << te_m.tn << "/" << (te_m.tn + te_m.fp)
-                  << ") | Rec=%" << te_m.recall << " | BalAcc=%" << te_m.balanced_accuracy
-                  << " | Prec=%" << te_m.precision << " | F1=%" << te_m.f1_score << "\n";
+        std::cout << "  Train Summary  : Spec=" << tr_m.specificity << "% (" << tr_m.tn << "/" << (tr_m.tn + tr_m.fp)
+                  << ") | Rec=" << tr_m.recall << "% | BalAcc=" << tr_m.balanced_accuracy << "%\n";
+        std::cout << "  Blind Test     : Spec=" << te_m.specificity << "% (" << te_m.tn << "/" << (te_m.tn + te_m.fp)
+                  << ") | Rec=" << te_m.recall << "% | BalAcc=" << te_m.balanced_accuracy
+                  << "% | Prec=" << te_m.precision << "% | F1=" << te_m.f1_score << "%\n";
         std::cout << std::setprecision(1);
-        std::cout << "  Saldiri Bazli  : FF=%" << te_m.ffRecall()
-                  << " | TL=%" << te_m.tlRecall()
-                  << " | RF=%" << te_m.rfRecall() << "\n";
+        std::cout << "  Per-Attack Rec : FF=" << te_m.ffRecall()
+                  << "% | TL=" << te_m.tlRecall()
+                  << "% | RF=" << te_m.rfRecall() << "%\n";
         if (!te_m.fp_details.empty()) {
-            std::cout << "  Yanlis Alarmlar (FP - " << te_m.fp_details.size() << "):\n";
+            std::cout << "  False Alarms (FP - " << te_m.fp_details.size() << "):\n";
             for (const auto& d : te_m.fp_details) {
                 std::cout << "    - " << d << "\n";
             }
         } else {
-            std::cout << "  Yanlis Alarm   : Yok (0 FP — %100 Gercek Dogrulugu!)\n";
+            std::cout << "  False Alarms   : None (0 FP — 100% Specificity!)\n";
         }
 
         std::string fp_list = decision::DatasetLoader::joinStrings(te_m.fp_cameras, ";");
@@ -166,51 +166,51 @@ int main(int argc, char* argv[]) {
     }
     lc_csv.close();
 
-    // Tum adimlarin toplu karsilastirma tablosu
+    // Aggregate comparison table across all steps
     std::cout << "\n====================================================================\n";
-    std::cout << " KADEMELI VERI ARTISI OZET TABLOSU (ADIM #1 -> ADIM #7)\n";
+    std::cout << " PROGRESSIVE DATA SCALING SUMMARY TABLE (STEP #1 -> STEP #7)\n";
     std::cout << "====================================================================\n";
     std::cout << std::left
-              << std::setw(6) << "Adim"
-              << std::setw(11) << "Eklenen"
-              << std::setw(11) << "Egitim"
-              << std::setw(11) << "KorTest"
+              << std::setw(6) << "Step"
+              << std::setw(11) << "Added"
+              << std::setw(11) << "Train"
+              << std::setw(11) << "BlindTest"
               << std::setw(17) << "Test_Spec"
               << std::setw(10) << "Test_Rec"
               << std::setw(10) << "Test_BA"
               << std::setw(10) << "Test_F1"
-              << "FP Kameralar\n";
+              << "FP Cameras\n";
     std::cout << std::string(106, '-') << "\n";
 
     for (const auto& h : history) {
         std::ostringstream sp_oss, rec_oss, ba_oss, f1_oss;
-        sp_oss << std::fixed << std::setprecision(2) << "%" << h.te_m.specificity
+        sp_oss << std::fixed << std::setprecision(2) << h.te_m.specificity << "%"
                << " (" << h.te_m.tn << "/" << (h.te_m.tn + h.te_m.fp) << ")";
-        rec_oss << std::fixed << std::setprecision(2) << "%" << h.te_m.recall;
-        ba_oss << std::fixed << std::setprecision(2) << "%" << h.te_m.balanced_accuracy;
-        f1_oss << std::fixed << std::setprecision(2) << "%" << h.te_m.f1_score;
+        rec_oss << std::fixed << std::setprecision(2) << h.te_m.recall << "%";
+        ba_oss << std::fixed << std::setprecision(2) << h.te_m.balanced_accuracy << "%";
+        f1_oss << std::fixed << std::setprecision(2) << h.te_m.f1_score << "%";
         std::string fp_list = decision::DatasetLoader::joinStrings(h.te_m.fp_cameras, ";");
 
         std::cout << std::left
                   << std::setw(6) << ("#" + std::to_string(h.step_num))
                   << std::setw(11) << h.added
-                  << std::setw(11) << (std::to_string(h.n_tr_cams) + "k/" + std::to_string(h.n_tr_vids) + "v")
-                  << std::setw(11) << (std::to_string(h.n_te_cams) + "k/" + std::to_string(h.n_te_vids) + "v")
+                  << std::setw(11) << (std::to_string(h.n_tr_cams) + "c/" + std::to_string(h.n_tr_vids) + "v")
+                  << std::setw(11) << (std::to_string(h.n_te_cams) + "c/" + std::to_string(h.n_te_vids) + "v")
                   << std::setw(17) << sp_oss.str()
                   << std::setw(10) << rec_oss.str()
                   << std::setw(10) << ba_oss.str()
                   << std::setw(10) << f1_oss.str()
-                  << (fp_list.empty() ? "Yok (0 FP)" : fp_list) << "\n";
+                  << (fp_list.empty() ? "None (0 FP)" : fp_list) << "\n";
     }
 
-    // Sonuclari modulun summary.csv dosyasina ve ortak benchmark_summary.csv'ye kaydet
+    // Save results to module summary.csv and shared benchmark_summary.csv
     const auto& first_step = history.front();
     const auto& last_step = history.back();
 
     decision::Evaluator::saveSummaryCsv(
         out_dir + "/summary.csv", "02_adaptive_rule_tree", "step01_7k_to_18k", first_step.te_m, false);
     decision::Evaluator::saveSummaryCsv(
-        "../Dataset/evaluation/all_stages_details.csv", "02_adaptive_rule_tree", "step01_7k_to_18k_baz", first_step.te_m, true);
+        "../Dataset/evaluation/all_stages_details.csv", "02_adaptive_rule_tree", "step01_7k_to_18k_base", first_step.te_m, true);
 
     for (size_t i = 1; i < history.size(); ++i) {
         std::string proto = "step0" + std::to_string(history[i].step_num) + "_" +
@@ -228,11 +228,11 @@ int main(int argc, char* argv[]) {
     decision::Evaluator::saveSummaryCsv(
         "../Dataset/evaluation/benchmark_summary.csv", "02_adaptive_rule_tree", "step07_13k_to_12k", last_step.te_m, true);
 
-    std::cout << "\n[KAYIT TAMAM] Modul 02 ciktilari kaydedildi:\n"
+    std::cout << "\n[SAVED] Module 02 outputs written:\n"
               << "  - " << out_dir << "/learning_curve.csv\n"
               << "  - " << out_dir << "/steps/step_01..07_{thresholds.cfg, train_predictions.csv, test_predictions.csv}\n"
-              << "  - " << out_dir << "/summary.csv (tum 7 adim)\n"
+              << "  - " << out_dir << "/summary.csv (all 7 steps)\n"
               << "  - ../Dataset/evaluation/benchmark_summary.csv\n"
-              << "  - ../Dataset/evaluation/all_stages_details.csv (tum 7 adim eklendi)\n";
+              << "  - ../Dataset/evaluation/all_stages_details.csv (all 7 steps appended)\n";
     return 0;
 }

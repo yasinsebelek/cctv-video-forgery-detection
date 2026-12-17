@@ -75,8 +75,8 @@ class TemporalFrameLooper:
 
         if avail_sec < (self.source_min_sec - 0.25):
             raise ValueError(
-                f"En uzun durağan aralık ({avail_sec:.2f}s) minimum döngü kaynağı süresinden "
-                f"({self.source_min_sec:.1f}s) kısa."
+                f"Longest static interval ({avail_sec:.2f}s) is shorter than minimum loop source duration "
+                f"({self.source_min_sec:.1f}s)."
             )
 
         margin_sec = min(self.edge_margin_sec, max(0.0, (avail_sec - self.source_min_sec) / 2.0))
@@ -267,7 +267,7 @@ class TemporalFrameLooper:
         try:
             for variant in variants:
                 if variant not in LOOPING_VARIANTS:
-                    raise ValueError(f"Geçersiz varyasyon '{variant}'. Seçenekler: {', '.join(LOOPING_VARIANTS)}")
+                    raise ValueError(f"Invalid variant '{variant}'. Options: {', '.join(LOOPING_VARIANTS)}")
                 rep = self._synthesize_variant(
                     video_path=video_path,
                     src_frames=src_frames,

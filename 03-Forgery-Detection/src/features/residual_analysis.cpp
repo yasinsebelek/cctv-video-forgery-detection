@@ -38,8 +38,8 @@ void ResidualAnalysisModule::init(const VideoMeta& /*meta*/) {
 }
 
 void ResidualAnalysisModule::processFrame(const FramePacket& packet) {
-    // 1. 3x3 medyan filtre ile sahnenin dusuk frekansli yapisini tahmin et
-    //    (Medyan filtre keskin kenarlari korudugu icin yuksek frekansli artiklari temiz ayirir)
+    // 1. Estimate low-frequency scene structure via 3x3 median filter
+    //    (Median filtering preserves sharp edges, cleanly separating high-frequency residuals)
     cv::Mat denoised;
     cv::medianBlur(packet.y_frame, denoised, 3);
 
@@ -48,7 +48,7 @@ void ResidualAnalysisModule::processFrame(const FramePacket& packet) {
     denoised.convertTo(f_den, CV_32F);
     cv::subtract(f_orig, f_den, residual); // R_t = I_t - Median3x3(I_t)
 
-    // 2. Kare ici artik enerjisi, standart sapma ve sivrilik (excess kurtosis)
+    // 2. Per-frame residual energy, standard deviation, and excess kurtosis
     const double mean_r = cv::mean(residual)[0];
     cv::Mat centered = residual - static_cast<float>(mean_r);
     cv::Mat r2 = centered.mul(centered);
@@ -67,7 +67,7 @@ void ResidualAnalysisModule::processFrame(const FramePacket& packet) {
     res_std_stats_.push(std_r, packet.index);
     res_kurtosis_stats_.push(kurtosis, packet.index);
 
-    // 3. Ardisik kareler arasi artik enerjisi degisimi, artik farki ve artik korelasyonu
+    // 3. Consecutive frame residual energy step change, residual difference, and correlation
     if (has_prev_energy_) {
         energy_step_stats_.push(std::abs(energy - prev_energy_), prev_idx_);
     }
@@ -83,7 +83,7 @@ void ResidualAnalysisModule::processFrame(const FramePacket& packet) {
         temp_res_corr_stats_.push(corr, prev_idx_);
     }
 
-    // 4. Yalnizca son artik matrisini tut (onceki otomatik bellekten silinir)
+    // 4. Retain only the last residual matrix (previous one is automatically released)
     prev_res_ = std::move(residual);
     prev_idx_ = packet.index;
 }
@@ -101,37 +101,37 @@ void ResidualAnalysisModule::finalize() {
         features_.res_energy_cv = features_.res_energy.stddev / features_.res_energy.mean;
     }
 
-    // Bellek temizligi
+    // Memory cleanup
     prev_res_.release();
 }
 
 void ResidualAnalysisModule::printSummary(std::ostream& os) const {
-    os << "=== [6/7] Residual Analysis (Yuksek Frekans Artik Analizi) ===\n";
+    os << "=== [6/7] Residual Analysis (High-Frequency Residual) ===\n";
     os << std::fixed << std::setprecision(4);
 
-    os << "Artik Enerjisi (E)   -> mean: " << features_.res_energy.mean
+    os << "Residual Energy (E)  -> mean: " << features_.res_energy.mean
        << " | std: " << features_.res_energy.stddev
        << " | CV: " << features_.res_energy_cv
        << " | max_z: " << features_.res_energy.max_zscore << "\n";
 
-    os << "Artik Std / Kurtosis -> std_mean: " << features_.res_std.mean
+    os << "Res Std / Kurtosis   -> std_mean: " << features_.res_std.mean
        << " | kurtosis_mean: " << std::setprecision(2) << features_.res_kurtosis.mean
        << " | kurtosis_std: " << features_.res_kurtosis.stddev << "\n";
 
     os << std::setprecision(4);
-    os << "Enerji Adim Degisimi -> mean: " << features_.energy_step.mean
+    os << "Energy Step Change   -> mean: " << features_.energy_step.mean
        << " | max: " << features_.energy_step.max_val
-       << " (kare " << features_.energy_step.max_idx << "->" << (features_.energy_step.max_idx + 1) << ")"
+       << " (frame " << features_.energy_step.max_idx << "->" << (features_.energy_step.max_idx + 1) << ")"
        << " | max_z: " << features_.energy_step.max_zscore << "\n";
 
-    os << "Zamansal Artik Farki -> mean: " << features_.temp_res_diff.mean
+    os << "Temporal Res Diff    -> mean: " << features_.temp_res_diff.mean
        << " | std: " << features_.temp_res_diff.stddev
        << " | max_z: " << features_.temp_res_diff.max_zscore << "\n";
 
-    os << "Zamansal Artik Corr  -> mean: " << std::setprecision(5) << features_.temp_res_corr.mean
+    os << "Temporal Res Corr    -> mean: " << std::setprecision(5) << features_.temp_res_corr.mean
        << " | std: " << features_.temp_res_corr.stddev
        << " | min: " << features_.temp_res_corr.min_val
-       << " (kare " << features_.temp_res_corr.min_idx << "->" << (features_.temp_res_corr.min_idx + 1) << ")"
+       << " (frame " << features_.temp_res_corr.min_idx << "->" << (features_.temp_res_corr.min_idx + 1) << ")"
        << " | min_z: " << features_.temp_res_corr.min_zscore << "\n\n";
 }
 

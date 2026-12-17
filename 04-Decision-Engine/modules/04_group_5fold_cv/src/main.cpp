@@ -16,11 +16,11 @@ namespace fs = std::filesystem;
 namespace {
 
 void printUsage(const char* prog) {
-    std::cout << "Kullanim: " << prog << " [secenekler]\n"
-              << "  --data <klasor>       Kamera CSV klasoru (varsayilan: ../Dataset/features/cameras)\n"
-              << "  --out-dir <klasor>    Sonuc klasoru (varsayilan: ../Dataset/evaluation/04_group_5fold_cv)\n"
-              << "  --folds <K>           Kat sayisi (varsayilan: 5)\n"
-              << "  --help                Bu yardim mesajini gosterir\n";
+    std::cout << "Usage: " << prog << " [options]\n"
+              << "  --data <dir>          Camera CSV directory (default: ../Dataset/features/cameras)\n"
+              << "  --out-dir <dir>       Output directory (default: ../Dataset/evaluation/04_group_5fold_cv)\n"
+              << "  --folds <K>           Number of folds (default: 5)\n"
+              << "  --help                Show this help message\n";
 }
 
 } // namespace
@@ -42,7 +42,7 @@ int main(int argc, char* argv[]) {
         } else if (arg == "--folds" && i + 1 < argc) {
             k_folds = std::stoi(argv[++i]);
         } else {
-            std::cerr << "[HATA] Bilinmeyen parametre: " << arg << "\n";
+            std::cerr << "[ERROR] Unknown parameter: " << arg << "\n";
             printUsage(argv[0]);
             return 1;
         }
@@ -51,19 +51,19 @@ int main(int argc, char* argv[]) {
     int file_count = 0;
     const auto all_samples = decision::DatasetLoader::loadDirectory(data_dir, &file_count);
     if (all_samples.empty()) {
-        std::cerr << "[HATA] CSV verisi yuklenemedi: " << data_dir << "\n";
+        std::cerr << "[ERROR] Failed to load CSV data: " << data_dir << "\n";
         return 1;
     }
     const auto all_cams = decision::DatasetLoader::uniqueCameras(all_samples);
     const auto folds = decision::DatasetLoader::makeGroupKFolds(all_cams, k_folds);
 
     std::cout << "====================================================================\n";
-    std::cout << " MODUL 04: " << k_folds << "-FOLD KAMERA-AYRIK GRUP CAPRAZ DOGRULAMA (GROUP CV)\n";
+    std::cout << " MODULE 04: " << k_folds << "-FOLD CAMERA-DISJOINT GROUP CROSS-VALIDATION (GROUP CV)\n";
     std::cout << "====================================================================\n";
-    std::cout << "Veri Klasoru : " << data_dir << " (" << file_count << " dosya | "
-              << all_cams.size() << " kamera | " << all_samples.size() << " video)\n";
-    std::cout << "Protokol     : 25 kamera " << k_folds << " esit kamera grubuna bolunur; her turda\n"
-              << "               20 kameradan esik hesaplanir, 5 yabanci kamerada kor test yapilir.\n";
+    std::cout << "Data Dir     : " << data_dir << " (" << file_count << " files | "
+              << all_cams.size() << " cameras | " << all_samples.size() << " videos)\n";
+    std::cout << "Protocol     : 25 cameras are partitioned into " << k_folds << " equal camera groups;\n"
+              << "               thresholds are computed on 20 cameras and blind-tested on 5 unseen cameras.\n";
 
     fs::create_directories(out_dir + "/folds");
     std::ofstream fold_csv(out_dir + "/per_fold_results.csv");
@@ -103,20 +103,20 @@ int main(int argc, char* argv[]) {
         std::string fp_cams_str = decision::DatasetLoader::joinStrings(fm.fp_cameras, ";");
 
         std::cout << "\n--------------------------------------------------------------------\n";
-        std::cout << " FOLD #" << fold_num << " | Egitim: " << tr_cams.size() << " kamera (" << tr.size()
-                  << " video) -> Kor Test: " << te_cams.size() << " kamera (" << te.size() << " video)\n";
-        std::cout << "   Test Kameralari : " << decision::DatasetLoader::joinStrings(te_cams, ", ") << "\n";
+        std::cout << " FOLD #" << fold_num << " | Train: " << tr_cams.size() << " cameras (" << tr.size()
+                  << " videos) -> Blind Test: " << te_cams.size() << " cameras (" << te.size() << " videos)\n";
+        std::cout << "   Test Cameras    : " << decision::DatasetLoader::joinStrings(te_cams, ", ") << "\n";
         std::cout << "--------------------------------------------------------------------\n";
         std::cout << std::fixed << std::setprecision(2);
-        std::cout << "   Gercek (Spec)   : %" << fm.specificity << " (" << fm.tn << "/" << (fm.tn + fm.fp) << ")\n";
-        std::cout << "   Sahte  (Rec)    : %" << fm.recall << " (" << fm.tp << "/" << (fm.tp + fm.fn) << ")\n";
-        std::cout << "   Balanced Acc    : %" << fm.balanced_accuracy
-                  << " | Prec: %" << fm.precision << " | F1: %" << fm.f1_score << "\n";
+        std::cout << "   Authentic (Spec): " << fm.specificity << "% (" << fm.tn << "/" << (fm.tn + fm.fp) << ")\n";
+        std::cout << "   Forged    (Rec) : " << fm.recall << "% (" << fm.tp << "/" << (fm.tp + fm.fn) << ")\n";
+        std::cout << "   Balanced Acc    : " << fm.balanced_accuracy << "%"
+                  << " | Prec: " << fm.precision << "% | F1: " << fm.f1_score << "%\n";
         if (!fm.fp_details.empty()) {
-            std::cout << "   Yanlis Alarmlar :\n";
+            std::cout << "   False Alarms    :\n";
             for (const auto& d : fm.fp_details) std::cout << "     - " << d << "\n";
         } else {
-            std::cout << "   Yanlis Alarm    : Yok (0 FP — %100 Gercek Dogrulugu!)\n";
+            std::cout << "   False Alarms    : None (0 FP — 100% Specificity!)\n";
         }
 
         fold_csv << fold_num << "," << tr_cams.size() << "," << te_cams.size() << "," << fm.total << ","
@@ -160,9 +160,9 @@ int main(int argc, char* argv[]) {
     total_m.computeRates();
 
     decision::Evaluator::printFoldTable(
-        std::cout, "5-FOLD GROUP CV OZET TABLOSU", total_m);
+        std::cout, "5-FOLD GROUP CV SUMMARY TABLE", total_m);
     decision::Evaluator::printReport(
-        std::cout, "5-FOLD GROUP CV TOPLAM SONUCU (321 VIDEO — TARAFSIZ SINAV)", total_m, true);
+        std::cout, "5-FOLD GROUP CV AGGREGATE RESULT (321 VIDEOS — UNBIASED BENCHMARK)", total_m, true);
 
     decision::Evaluator::saveSummaryCsv(
         out_dir + "/summary.csv", "04_group_5fold_cv", "5fold_group_total", total_m, true);
@@ -173,12 +173,12 @@ int main(int argc, char* argv[]) {
     decision::Evaluator::saveSummaryCsv(
         "../Dataset/evaluation/all_stages_details.csv", "04_group_5fold_cv", "5fold_group_total", total_m, true);
 
-    std::cout << "\n[KAYIT TAMAM] Modul 04 ciktilari kaydedildi:\n"
+    std::cout << "\n[SAVED] Module 04 outputs written:\n"
               << "  - " << out_dir << "/per_fold_results.csv\n"
               << "  - " << out_dir << "/folds/fold_01..05_{thresholds.cfg, test_predictions.csv}\n"
               << "  - " << out_dir << "/all_321_predictions.csv\n"
-              << "  - " << out_dir << "/summary.csv (5 fold + toplam)\n"
+              << "  - " << out_dir << "/summary.csv (5 folds + total)\n"
               << "  - ../Dataset/evaluation/benchmark_summary.csv\n"
-              << "  - ../Dataset/evaluation/all_stages_details.csv (5 fold + toplam eklendi)\n";
+              << "  - ../Dataset/evaluation/all_stages_details.csv (5 folds + total appended)\n";
     return 0;
 }

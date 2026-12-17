@@ -80,7 +80,7 @@ def collect_targets(phase: str, include_caches: bool) -> List[Tuple[Path, int, s
         seen_resolved.append(path.resolve())
         targets.append((path, _path_size_bytes(path), kind))
 
-    selected = ("1", "2", "3", "4") if phase == "all" else (phase,)
+    selected = ("1", "2", "3", "4", "5") if phase == "all" else (phase,)
 
     if phase == "all":
         for folder, label in (
@@ -93,50 +93,60 @@ def collect_targets(phase: str, include_caches: bool) -> List[Tuple[Path, int, s
                 for item in sorted(folder.iterdir()):
                     if item.name == ".gitkeep":
                         continue
-                    _add(item, f"{label} çıktısı")
+                    _add(item, f"{label} output")
     else:
         if "1" in selected:
             if REJECTED_DIR.is_dir():
                 for item in sorted(REJECTED_DIR.iterdir()):
                     if item.name != ".gitkeep":
-                        _add(item, "Faz 1 reddedilen")
-            _add(OUTPUT_DIR / "pipeline_summary.json", "Faz 1 özeti")
+                        _add(item, "Phase 1 rejected")
+            _add(OUTPUT_DIR / "pipeline_summary.json", "Phase 1 summary")
             if OUTPUT_DIR.is_dir():
                 for vid_dir in sorted(OUTPUT_DIR.iterdir()):
                     if not vid_dir.is_dir():
                         continue
-                    _add(vid_dir / "videos" / "authentic", "Faz 1 videosu")
-                    _add(vid_dir / "metadata" / "preparation", "Faz 1 verisi")
+                    _add(vid_dir / "videos" / "authentic", "Phase 1 video")
+                    _add(vid_dir / "metadata" / "preparation", "Phase 1 metadata")
 
         if "2" in selected:
-            _add(OUTPUT_DIR / "manipulation_summary.json", "Faz 2 özeti")
+            _add(OUTPUT_DIR / "manipulation_summary.json", "Phase 2 summary")
             if OUTPUT_DIR.is_dir():
                 for vid_dir in sorted(OUTPUT_DIR.iterdir()):
                     if not vid_dir.is_dir():
                         continue
                     for method in PHASE2_METHODS:
-                        _add(vid_dir / "videos" / method, f"Faz 2 videosu ({method})")
-                        _add(vid_dir / "metadata" / method, f"Faz 2 verisi ({method})")
+                        _add(vid_dir / "videos" / method, f"Phase 2 video ({method})")
+                        _add(vid_dir / "metadata" / method, f"Phase 2 metadata ({method})")
 
         if "3" in selected and FEATURES_DIR.is_dir():
             for item in sorted(FEATURES_DIR.iterdir()):
                 if item.name not in (".gitkeep", ".DS_Store"):
-                    _add(item, "Faz 3 özellik CSV çıktısı")
+                    _add(item, "Phase 3 feature CSV")
 
         if "4" in selected and EVALUATION_DIR.is_dir():
             for item in sorted(EVALUATION_DIR.iterdir()):
-                if item.name not in (".gitkeep", ".DS_Store"):
-                    _add(item, "Faz 4 değerlendirme çıktısı")
+                if item.name in (
+                    "01_baseline_rule_tree",
+                    "02_adaptive_rule_tree",
+                    "03_loco_25fold_cv",
+                    "04_group_5fold_cv",
+                    "benchmark_summary.csv",
+                    "all_stages_details.csv",
+                ):
+                    _add(item, "Phase 4 evaluation output")
+
+        if "5" in selected and EVALUATION_DIR.is_dir():
+            _add(EVALUATION_DIR / "05_ml_detection", "Phase 5 ML evaluation output")
 
     if "3" in selected and PHASE3_DIR.is_dir():
-        _add(PHASE3_DIR / "build", "Faz 3 CMake derleme önbelleği")
+        _add(PHASE3_DIR / "build", "Phase 3 CMake build cache")
 
     if "4" in selected and PHASE4_DIR.is_dir():
         mods_dir = PHASE4_DIR / "modules"
         if mods_dir.is_dir():
             for mod in sorted(mods_dir.iterdir()):
                 if mod.is_dir():
-                    _add(mod / "build", f"Faz 4 CMake önbelleği ({mod.name})")
+                    _add(mod / "build", f"Phase 4 CMake build cache ({mod.name})")
 
     if include_caches:
         root_ds = PROJECT_ROOT / ".DS_Store"
@@ -147,7 +157,7 @@ def collect_targets(phase: str, include_caches: bool) -> List[Tuple[Path, int, s
                 continue
             if root_item.is_dir():
                 for pycache in sorted(root_item.rglob("__pycache__")):
-                    _add(pycache, "Python önbelleği")
+                    _add(pycache, "Python cache")
                 for ds in sorted(root_item.rglob(".DS_Store")):
                     _add(ds, "macOS .DS_Store")
 
@@ -156,38 +166,42 @@ def collect_targets(phase: str, include_caches: bool) -> List[Tuple[Path, int, s
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Üretilen çıktıları ve derleme/Python önbelleklerini temizle (Dataset/raw/, teknik dokümanlar ve kaynak kodlar korunur).",
+        description=(
+            "Clean generated outputs and build/Python caches "
+            "(strictly preserves Dataset/raw/, technical docs, and source code)."
+        ),
         epilog=(
-            "Örnekler:\n"
-            "  python clean_outputs.py --dry-run         # Silmeden nelerin temizleneceğini önizle\n"
-            "  python clean_outputs.py                   # Onay sorarak tüm faz çıktılarını temizle\n"
-            "  python clean_outputs.py --phase 3         # Sadece Faz 3 build & Dataset/features/ çıktılarını temizle\n"
-            "  python clean_outputs.py --phase 4         # Sadece Faz 4 build & Dataset/evaluation/ çıktılarını temizle\n"
-            "  python clean_outputs.py --yes             # Onay sormadan doğrudan temizle\n"
+            "Examples:\n"
+            "  python clean_outputs.py --dry-run         # Preview what would be removed without deleting\n"
+            "  python clean_outputs.py                   # Interactively clean all generated phase outputs\n"
+            "  python clean_outputs.py --phase 3         # Clean only Phase 3 build & Dataset/features/ outputs\n"
+            "  python clean_outputs.py --phase 4         # Clean only Phase 4 build & Dataset/evaluation/ outputs\n"
+            "  python clean_outputs.py --phase 5         # Clean only Phase 5 ML evaluation outputs\n"
+            "  python clean_outputs.py --yes             # Clean immediately without confirmation prompt\n"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
         "--phase",
         default="all",
-        choices=("1", "2", "3", "4", "all"),
-        help="Temizlenecek faz çıktıları (varsayılan: all).",
+        choices=("1", "2", "3", "4", "5", "all"),
+        help="Phase outputs to clean (default: all).",
     )
     parser.add_argument(
         "--no-cache",
         action="store_true",
-        help="__pycache__ ve .DS_Store önbellek dosyalarına dokunma.",
+        help="Leave __pycache__ and .DS_Store cache files untouched.",
     )
     parser.add_argument(
         "--dry-run",
         action="store_true",
-        help="Hiçbir şey silmeden nelerin silineceğini ve kazanılacak alanı göster.",
+        help="Show items to be deleted and space to be freed without removing anything.",
     )
     parser.add_argument(
         "-y",
         "--yes",
         action="store_true",
-        help="Onay istemeden doğrudan temizle.",
+        help="Delete immediately without asking for confirmation.",
     )
     return parser.parse_args()
 
@@ -197,24 +211,24 @@ def main() -> None:
     targets = collect_targets(phase=args.phase, include_caches=not args.no_cache)
 
     if not targets:
-        print("Temizlenecek çıktı veya önbellek bulunamadı (Dataset/raw/ ve proje kodları güvende).")
+        print("No generated outputs or caches found to clean (Dataset/raw/ and source code are safe).")
         return
 
     total_bytes = sum(size for _, size, _ in targets)
-    print(f"\nTemizlenecek öğe sayısı: {len(targets)} | Toplam alan: {_format_size(total_bytes)}")
-    print("Korunanlar: Dataset/raw/, .venv/, models/yolo11n.pt, docs/ teknik raporları ve tüm kaynak kodlar.\n")
+    print(f"\nItems to remove: {len(targets)} | Total size: {_format_size(total_bytes)}")
+    print("Preserved: Dataset/raw/, .venv/, models/yolo11n.pt, docs/ technical reports, and all source code.\n")
     for path, size, kind in targets:
         rel = path.relative_to(PROJECT_ROOT)
         print(f"  - [{kind}] {rel} ({_format_size(size)})")
 
     if args.dry_run:
-        print("\n[--dry-run] Hiçbir dosya silinmedi.")
+        print("\n[--dry-run] No files were deleted.")
         return
 
     if not args.yes:
-        answer = input("\nBu öğeler kalıcı olarak silinsin mi? [e/H]: ").strip().lower()
-        if answer not in ("e", "evet", "y", "yes"):
-            print("İptal edildi.")
+        answer = input("\nPermanently delete these items? [y/N]: ").strip().lower()
+        if answer not in ("y", "yes"):
+            print("Cancelled.")
             sys.exit(0)
 
     removed = 0
@@ -227,7 +241,7 @@ def main() -> None:
             path.unlink()
         removed += 1
 
-    print(f"\nTemizleme tamamlandı: {removed} öğe silindi ({_format_size(total_bytes)} alan açıldı).")
+    print(f"\nCleanup complete: {removed} items removed ({_format_size(total_bytes)} freed).")
 
 
 if __name__ == "__main__":

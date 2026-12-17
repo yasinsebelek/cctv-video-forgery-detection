@@ -50,23 +50,23 @@ void MotionAnalysisModule::init(const VideoMeta& /*meta*/) {
 }
 
 void MotionAnalysisModule::processFrame(const FramePacket& packet) {
-    // 1. Orijinal y_frame'e dokunmadan hizli optik akis icin kucultulmus kopya hazirla
+    // 1. Prepare a downscaled copy for fast optical flow without mutating original y_frame
     cv::Mat curr_small = prepareForFlow(packet.y_frame);
 
-    // 2. Onceki kare mevcutsa Farneback yogun optik akisini hesapla
+    // 2. If previous frame is available, compute Farneback dense optical flow
     if (!prev_small_.empty()) {
-        cv::Mat flow; // 2 kanalli (u, v) CV_32FC2 hareket vektor alani
+        cv::Mat flow; // 2-channel (u, v) CV_32FC2 motion vector field
         cv::calcOpticalFlowFarneback(
             prev_small_,
             curr_small,
             flow,
-            0.5,  // piramit olcegi
-            3,    // piramit seviye sayisi
-            13,   // ortalama pencere boyutu
-            2,    // iterasyon sayisi
-            5,    // polinom komsulugu
-            1.1,  // Gauss sigma
-            0     // bayraklar
+            0.5,  // pyramid scale
+            3,    // pyramid levels
+            13,   // averaging window size
+            2,    // iterations
+            5,    // polynomial neighborhood
+            1.1,  // Gaussian sigma
+            0     // flags
         );
 
         const int rows = flow.rows;
@@ -79,7 +79,7 @@ void MotionAnalysisModule::processFrame(const FramePacket& packet) {
         double sum_v = 0.0;
         size_t active_pixels = 0;
 
-        // Tek geciste ortalama buyukluk, tepe hiz, aktif piksel sayisi ve yon tutarliligini topla
+        // Accumulate mean magnitude, peak speed, active pixel count, and directional coherence in one pass
         for (int y = 0; y < rows; ++y) {
             const cv::Vec2f* row_ptr = flow.ptr<cv::Vec2f>(y);
             for (int x = 0; x < cols; ++x) {
@@ -108,8 +108,8 @@ void MotionAnalysisModule::processFrame(const FramePacket& packet) {
                                            static_cast<double>(total_pixels))
                                         : 0.0;
 
-        // Yon tutarliligi R = ||(sum_u, sum_v)|| / (sum_mag + eps)
-        // Gercek hareket ayni yonde toplanir (R yuksek); rastgele gurultu birbirini goturur (R dusuk)
+        // Directional coherence R = ||(sum_u, sum_v)|| / (sum_mag + eps)
+        // Coherent motion aligns in one direction (high R); random noise cancels out (low R)
         const double resultant_len = std::sqrt(sum_u * sum_u + sum_v * sum_v);
         const double coherence = (sum_mag > 1e-9) ? (resultant_len / sum_mag) : 0.0;
 
@@ -122,7 +122,7 @@ void MotionAnalysisModule::processFrame(const FramePacket& packet) {
             ++zero_motion_count_;
         }
 
-        // Ardisik hareket sicramasi ve Lag-1 otokorelasyonu
+        // Consecutive motion jump and Lag-1 autocorrelation
         if (has_prev_mag_) {
             flow_jump_stats_.push(std::abs(mean_mag - prev_mag_), prev_frame_idx_);
 
@@ -139,7 +139,7 @@ void MotionAnalysisModule::processFrame(const FramePacket& packet) {
         has_prev_mag_ = true;
     }
 
-    // 3. Yalnizca son kucultulmus kareyi tut; onceki bellek otomatik birakilir
+    // 3. Retain only the latest downscaled frame; previous memory is released automatically
     prev_small_ = std::move(curr_small);
     prev_frame_idx_ = packet.index;
 }
@@ -157,7 +157,7 @@ void MotionAnalysisModule::finalize() {
             static_cast<double>(zero_motion_count_) / static_cast<double>(features_.transitions);
     }
 
-    // Hareket buyuklugu Lag-1 Pearson otokorelasyonu
+    // Motion magnitude Lag-1 Pearson autocorrelation
     if (ac_count_ >= 2) {
         const double n = static_cast<double>(ac_count_);
         const double num = n * ac_sum_xy_ - ac_sum_x_ * ac_sum_y_;
@@ -169,41 +169,41 @@ void MotionAnalysisModule::finalize() {
         }
     }
 
-    // Analiz bitince bellekten birak
+    // Release memory after analysis completes
     prev_small_.release();
 }
 
 void MotionAnalysisModule::printSummary(std::ostream& os) const {
-    os << "=== [3/7] Motion Analysis (Optik Akis & Hareket Analizi) ===\n";
+    os << "=== [3/7] Motion Analysis (Optical Flow) ===\n";
     os << std::fixed << std::setprecision(5);
 
-    os << "Akis Buyuklugu (mag) -> mean: " << features_.flow_mag.mean
+    os << "Flow Magnitude (mag) -> mean: " << features_.flow_mag.mean
        << " | std: " << features_.flow_mag.stddev
        << " | max: " << features_.flow_mag.max_val
-       << " (kare " << features_.flow_mag.max_idx << "->" << (features_.flow_mag.max_idx + 1) << ")"
+       << " (frame " << features_.flow_mag.max_idx << "->" << (features_.flow_mag.max_idx + 1) << ")"
        << " | max_z: " << features_.flow_mag.max_zscore
        << " | kurtosis: " << std::setprecision(2) << features_.flow_mag.kurtosis << "\n";
 
     os << std::setprecision(5);
-    os << "Tepe Piksel Hizi     -> mean: " << features_.flow_peak.mean
+    os << "Peak Pixel Speed     -> mean: " << features_.flow_peak.mean
        << " | std: " << features_.flow_peak.stddev
        << " | max: " << features_.flow_peak.max_val
-       << " (kare " << features_.flow_peak.max_idx << "->" << (features_.flow_peak.max_idx + 1) << ")\n";
+       << " (frame " << features_.flow_peak.max_idx << "->" << (features_.flow_peak.max_idx + 1) << ")\n";
 
-    os << "Aktif Piksel Orani   -> mean: " << features_.active_pixel_ratio.mean
+    os << "Active Pixel Ratio   -> mean: " << features_.active_pixel_ratio.mean
        << " | std: " << features_.active_pixel_ratio.stddev
        << " | max: " << features_.active_pixel_ratio.max_val << "\n";
 
-    os << "Yon Tutarliligi (R)  -> mean: " << features_.coherence.mean
+    os << "Direction Coherence  -> mean: " << features_.coherence.mean
        << " | std: " << features_.coherence.stddev
        << " | max: " << features_.coherence.max_val << "\n";
 
-    os << "Hareket Sicramasi    -> mean: " << features_.flow_jump.mean
+    os << "Motion Jump          -> mean: " << features_.flow_jump.mean
        << " | max: " << features_.flow_jump.max_val
        << " | max_z: " << features_.flow_jump.max_zscore << "\n";
 
-    os << "Akis Lag-1 Otokorelasyon       : " << features_.flow_autocorr_lag1 << "\n";
-    os << "Sifir-Hareketli Kare Orani     : " << features_.zero_motion_ratio << "\n\n";
+    os << "Flow Lag-1 Autocorrelation     : " << features_.flow_autocorr_lag1 << "\n";
+    os << "Zero-Motion Frame Ratio        : " << features_.zero_motion_ratio << "\n\n";
 }
 
 void MotionAnalysisModule::exportFeatures(std::vector<std::pair<std::string, double>>& out) const {

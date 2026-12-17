@@ -18,8 +18,8 @@ namespace forgery {
 // loading the entire video into RAM.
 class VideoLoader {
 public:
-    // decoder_threads: 0 = FFmpeg otomatik coklu cekirdek (tek video icin ideal),
-    //                  1 = tek cekirdek (paralel --threads batch modunda cekirdek yarisini onler)
+    // decoder_threads: 0 = FFmpeg automatic multi-threading (ideal for single video),
+    //                  1 = single-threaded (avoids thread oversubscription in parallel --threads batch mode)
     explicit VideoLoader(const std::string& filepath, int decoder_threads = 0);
     ~VideoLoader();
 

@@ -13,7 +13,7 @@ cv::Mat TemporalAnalysisModule::computeNormalizedHistogram(const cv::Mat& y_fram
     const float* hist_range = {range};
     cv::calcHist(&y_frame, 1, nullptr, cv::Mat(), hist, 1, &hist_size, &hist_range, true, false);
 
-    // Piksel sayisina bolerek olasilik dagilimi haline getir (toplam = 1.0)
+    // Divide by pixel count to form a probability distribution (sum = 1.0)
     const double total_pixels = static_cast<double>(y_frame.rows) * static_cast<double>(y_frame.cols);
     if (total_pixels > 0.0) {
         hist /= static_cast<float>(total_pixels);
@@ -58,11 +58,11 @@ void TemporalAnalysisModule::init(const VideoMeta& /*meta*/) {
 }
 
 void TemporalAnalysisModule::processFrame(const FramePacket& packet) {
-    // 1. Ortalama parlaklik (luma) ve normalize parlaklik histogramini cikar
+    // 1. Extract mean luminance (luma) and normalized luminance histogram
     const double curr_luma = cv::mean(packet.y_frame)[0];
     cv::Mat curr_hist = computeNormalizedHistogram(packet.y_frame);
 
-    // 2. Gercek PTS varsa zaman araligi (dt) ve siralama kontrolu yap
+    // 2. If real PTS is available, check timestamp intervals (dt) and monotonicity
     if (packet.has_pts) {
         if (has_prev_pts_) {
             if (packet.pts <= prev_pts_) {
@@ -76,15 +76,15 @@ void TemporalAnalysisModule::processFrame(const FramePacket& packet) {
         has_prev_pts_ = true;
     }
 
-    // 3. En az 1 onceki kare varsa 1. fark (hiz), histogram farki ve parlaklik farkini hesapla
+    // 3. If at least 1 previous frame exists, compute 1st difference (velocity), histogram diff, and luma diff
     if (!prev1_y_.empty()) {
-        // 3a) Zamansal 1. fark: D1(t) = mean(|I_t - I_{t-1}|)
+        // 3a) Temporal 1st difference: D1(t) = mean(|I_t - I_{t-1}|)
         cv::Mat abs_d1;
         cv::absdiff(packet.y_frame, prev1_y_, abs_d1);
         const double d1_val = cv::mean(abs_d1)[0];
         d1_stats_.push(d1_val, prev1_idx_);
 
-        // 3b) I-frame vs P/B-frame gecis farkini ayri biriktir (GOP anomali tespiti)
+        // 3b) Accumulate I-frame vs P/B-frame transition differences separately (GOP anomaly detection)
         if (packet.pict_type == 'I' || packet.is_keyframe) {
             iframe_d1_sum_ += d1_val;
             ++iframe_d1_count_;
@@ -93,7 +93,7 @@ void TemporalAnalysisModule::processFrame(const FramePacket& packet) {
             ++pb_d1_count_;
         }
 
-        // 3c) D1 Lag-1 otokorelasyonu icin O(1) cevrimici toplamlari guncelle
+        // 3c) Update O(1) online sums for D1 Lag-1 autocorrelation
         if (has_prev_d1_) {
             const double x = prev_d1_;
             const double y = d1_val;
@@ -107,19 +107,19 @@ void TemporalAnalysisModule::processFrame(const FramePacket& packet) {
         prev_d1_ = d1_val;
         has_prev_d1_ = true;
 
-        // 3d) Histogram L1 mesafesi: sum(|h_t - h_{t-1}|)
+        // 3d) Histogram L1 distance: sum(|h_t - h_{t-1}|)
         cv::Mat hist_abs;
         cv::absdiff(curr_hist, prev_hist_, hist_abs);
         const double hist_l1 = cv::sum(hist_abs)[0];
         hist_l1_stats_.push(hist_l1, prev1_idx_);
 
-        // 3e) Ortalama parlaklik degisimi: |mu_t - mu_{t-1}|
+        // 3e) Mean luminance change: |mu_t - mu_{t-1}|
         if (has_prev_luma_) {
             luma_diff_stats_.push(std::abs(curr_luma - prev_luma_), prev1_idx_);
         }
     }
 
-    // 4. Son 2 kare (I_{t-1} ve I_{t-2}) hazirsa 2. farki (zamansal ivme) hesapla:
+    // 4. If the last 2 frames (I_{t-1} and I_{t-2}) are available, compute 2nd difference (temporal acceleration):
     //    D2(t) = mean(|I_t - 2*I_{t-1} + I_{t-2}|)
     if (!prev1_y_.empty() && !prev2_y_.empty()) {
         cv::Mat f0, f1, f2;
@@ -129,11 +129,11 @@ void TemporalAnalysisModule::processFrame(const FramePacket& packet) {
 
         cv::Mat second_diff = cv::abs(f0 - 2.0f * f1 + f2);
         const double d2_val = cv::mean(second_diff)[0];
-        // Indeks olarak ortadaki kare (prev1_idx_) kaydedilir
+        // Record the middle frame (prev1_idx_) as the sample index
         d2_stats_.push(d2_val, prev1_idx_);
     }
 
-    // 5. Kayan pencereyi 1 adim ileri kaydir (eski prev2_y_ bellekten otomatik birakilir)
+    // 5. Advance sliding window by 1 step (old prev2_y_ is released automatically)
     prev2_y_ = prev1_y_;
     prev1_y_ = packet.y_frame;
     prev1_idx_ = packet.index;
@@ -152,12 +152,12 @@ void TemporalAnalysisModule::finalize() {
     features_.dt_stats = dt_stats_.finalize();
     features_.pts_non_monotonic_count = pts_non_monotonic_count_;
 
-    // Ivme / Hiz orani (D2 / D1)
+    // Acceleration / Velocity ratio (D2 / D1)
     if (features_.d1.mean > 1e-9) {
         features_.d2_to_d1_ratio = features_.d2.mean / features_.d1.mean;
     }
 
-    // Cevrimici Lag-1 Pearson otokorelasyon hesabi
+    // Online Lag-1 Pearson autocorrelation computation
     if (ac_count_ >= 2) {
         const double n = static_cast<double>(ac_count_);
         const double num = n * ac_sum_xy_ - ac_sum_x_ * ac_sum_y_;
@@ -169,7 +169,7 @@ void TemporalAnalysisModule::finalize() {
         }
     }
 
-    // I-frame vs P/B-frame ortalama D1 karsilastirmasi
+    // I-frame vs P/B-frame mean D1 comparison
     if (iframe_d1_count_ > 0) {
         features_.iframe_d1_mean = iframe_d1_sum_ / static_cast<double>(iframe_d1_count_);
     }
@@ -180,54 +180,54 @@ void TemporalAnalysisModule::finalize() {
         features_.iframe_diff_ratio = features_.iframe_d1_mean / features_.pb_d1_mean;
     }
 
-    // Analiz bittiginde tutulan tum kareleri RAM'den temizle
+    // Release all retained frames from RAM once analysis finishes
     prev1_y_.release();
     prev2_y_.release();
     prev_hist_.release();
 }
 
 void TemporalAnalysisModule::printSummary(std::ostream& os) const {
-    os << "=== [2/7] Temporal Analysis (Zamansal Analiz) ===\n";
+    os << "=== [2/7] Temporal Analysis ===\n";
     os << std::fixed << std::setprecision(5);
 
-    os << "1. Fark D1 (hiz)     -> mean: " << features_.d1.mean
+    os << "1st Diff D1 (vel.)   -> mean: " << features_.d1.mean
        << " | std: " << features_.d1.stddev
        << " | max: " << features_.d1.max_val
-       << " (kare " << features_.d1.max_idx << "->" << (features_.d1.max_idx + 1) << ")"
+       << " (frame " << features_.d1.max_idx << "->" << (features_.d1.max_idx + 1) << ")"
        << " | max_z: " << features_.d1.max_zscore
        << " | kurtosis: " << std::setprecision(2) << features_.d1.kurtosis << "\n";
 
     os << std::setprecision(5);
-    os << "2. Fark D2 (ivme)    -> mean: " << features_.d2.mean
+    os << "2nd Diff D2 (accel.) -> mean: " << features_.d2.mean
        << " | std: " << features_.d2.stddev
        << " | max: " << features_.d2.max_val
-       << " (kare " << features_.d2.max_idx << ")"
+       << " (frame " << features_.d2.max_idx << ")"
        << " | max_z: " << features_.d2.max_zscore
        << " | kurtosis: " << std::setprecision(2) << features_.d2.kurtosis << "\n";
 
     os << std::setprecision(5);
-    os << "Ivme / Hiz Orani (D2/D1)       : " << features_.d2_to_d1_ratio
-       << " (rastgele gurultu ~= 1.73)\n";
+    os << "Accel / Vel Ratio (D2/D1)      : " << features_.d2_to_d1_ratio
+       << " (random noise ~= 1.73)\n";
 
-    os << "Histogram L1 Farki   -> mean: " << features_.hist_l1.mean
+    os << "Histogram L1 Diff    -> mean: " << features_.hist_l1.mean
        << " | std: " << features_.hist_l1.stddev
        << " | max: " << features_.hist_l1.max_val
-       << " (kare " << features_.hist_l1.max_idx << "->" << (features_.hist_l1.max_idx + 1) << ")"
+       << " (frame " << features_.hist_l1.max_idx << "->" << (features_.hist_l1.max_idx + 1) << ")"
        << " | max_z: " << features_.hist_l1.max_zscore << "\n";
 
-    os << "Luma Fark (parlaklik)-> mean: " << features_.luma_diff.mean
+    os << "Luma Diff (luma)     -> mean: " << features_.luma_diff.mean
        << " | max: " << features_.luma_diff.max_val
        << " | max_z: " << features_.luma_diff.max_zscore << "\n";
 
-    os << "D1 Lag-1 Otokorelasyon         : " << features_.d1_autocorr_lag1 << "\n";
+    os << "D1 Lag-1 Autocorrelation       : " << features_.d1_autocorr_lag1 << "\n";
 
-    os << "GOP I-Frame / PB-Frame Orani   : " << std::setprecision(3) << features_.iframe_diff_ratio
+    os << "GOP I-Frame / PB-Frame Ratio   : " << std::setprecision(3) << features_.iframe_diff_ratio
        << " (I_mean=" << std::setprecision(5) << features_.iframe_d1_mean
        << " | PB_mean=" << features_.pb_d1_mean << ")\n";
 
-    os << "PTS Zaman Araligi (dt)         -> mean: " << features_.dt_stats.mean << " s"
+    os << "PTS Time Interval (dt)         -> mean: " << features_.dt_stats.mean << " s"
        << " | std: " << features_.dt_stats.stddev << " s"
-       << " | sira_hatasi: " << features_.pts_non_monotonic_count << "\n\n";
+       << " | non_mono: " << features_.pts_non_monotonic_count << "\n\n";
 }
 
 void TemporalAnalysisModule::exportFeatures(

@@ -9,39 +9,39 @@
 
 namespace forgery {
 
-// [3/7] Hareket / Optik Akis Analizi (Motion Analysis) ozellik sonuclari
+// [3/7] Motion / Optical Flow Analysis feature results
 struct MotionAnalysisFeatures {
-    // Gercekten islenen kare gecisi sayisi (estimated_frames asla kullanilmaz)
+    // Number of actually processed frame transitions (never uses estimated_frames)
     size_t transitions = 0;
 
-    // 1) Kare geneli ortalama optik akis buyuklugu: mean(sqrt(u^2 + v^2))
+    // 1) Frame-wide mean optical flow magnitude: mean(sqrt(u^2 + v^2))
     SeriesStats flow_mag;
 
-    // 2) Her gecisteki en yuksek piksel hareket hizi: max(sqrt(u^2 + v^2))
-    // Genis CCTV sahnelerinde kucuk bir yaya/arac hareketini yakalamak icin kritik
+    // 2) Peak pixel motion speed per transition: max(sqrt(u^2 + v^2))
+    // Critical for catching small pedestrian/vehicle motion in wide CCTV scenes
     SeriesStats flow_peak;
 
-    // 3) Anlamli hareket gosteren piksel orani (buyukluk > active_mag_threshold)
+    // 3) Ratio of pixels showing meaningful motion (magnitude > active_mag_threshold)
     SeriesStats active_pixel_ratio;
 
-    // 4) Yon tutarliligi (Resultant Vector Length): ||sum(u,v)|| / sum(||u,v||) [0..1]
-    // Gercek nesne hareketinde yuksek; rastgele gurultu titresiminde 0'a yaklasir
+    // 4) Directional coherence (Resultant Vector Length): ||sum(u,v)|| / sum(||u,v||) [0..1]
+    // High for coherent object motion; approaches 0 under random noise jitter
     SeriesStats coherence;
 
-    // 5) Ardisik gecisler arasi hareket sicramasi: |M_t - M_{t-1}|
-    // Kare silme, ekleme ve dondurma giris/cikis kirilmalarini yakalar
+    // 5) Motion jump between consecutive transitions: |M_t - M_{t-1}|
+    // Captures frame deletion, insertion, and freeze entry/exit discontinuities
     SeriesStats flow_jump;
 
-    // 6) Hareket buyuklugunun Lag-1 otokorelasyonu (gercek hareket akiciligi)
+    // 6) Lag-1 autocorrelation of motion magnitude (smoothness of real motion)
     double flow_autocorr_lag1 = 0.0;
 
-    // 7) Hareketsiz (sifir-akis) gecis orani (aktif piksel orani < 0.001)
-    // Tam veya kismi dondurma (freeze) saldirilarinda belirgin bicimde artar
+    // 7) Zero-motion transition ratio (active pixel ratio < 0.001)
+    // Increases markedly under full or partial frame-freezing attacks
     double zero_motion_ratio = 0.0;
 };
 
-// [3/7] Akan (Streaming) Hareket Analizi Modulu (Farneback Yogun Optik Akis)
-// RAM'de yalnizca son 1 kucultulmus kareyi (prev_small_) tutar; ham y_frame'e dokunmaz.
+// [3/7] Streaming Motion Analysis Module (Farneback Dense Optical Flow)
+// Retains only the last downscaled frame (prev_small_) in RAM; never mutates raw y_frame.
 class MotionAnalysisModule : public IFeatureModule {
 public:
     explicit MotionAnalysisModule(int max_flow_width = 320,
@@ -58,18 +58,18 @@ public:
     const MotionAnalysisFeatures& features() const { return features_; }
 
 private:
-    // Optik akis hizi icin gecici kopyayi kucultur (orijinal y_frame asla degistirilmez)
+    // Downscales a temporary copy for optical flow speed (original y_frame is never modified)
     cv::Mat prepareForFlow(const cv::Mat& y_frame) const;
 
     int max_flow_width_ = 320;
     float active_mag_threshold_ = 0.5f;
     double zero_motion_pixel_ratio_ = 0.001;
 
-    // Akis durumu: yalnizca onceki kucultulmus kare (finalize icinde serbest birakilir)
+    // Streaming state: only the previous downscaled frame (released in finalize())
     cv::Mat prev_small_;
     int prev_frame_idx_ = -1;
 
-    // Cevrimici istatistik akimcilari
+    // Online statistics accumulators
     OnlineStats flow_mag_stats_;
     OnlineStats flow_peak_stats_;
     OnlineStats active_ratio_stats_;
@@ -78,7 +78,7 @@ private:
 
     size_t zero_motion_count_ = 0;
 
-    // Hareket buyuklugu Lag-1 otokorelasyonu ve sicrama icin O(1) RAM durumu
+    // O(1) RAM state for Lag-1 autocorrelation and jump of motion magnitude
     bool has_prev_mag_ = false;
     double prev_mag_ = 0.0;
     size_t ac_count_ = 0;

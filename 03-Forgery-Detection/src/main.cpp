@@ -20,21 +20,21 @@ constexpr const char* kDefaultMasterCsv = "../Dataset/features/all_features.csv"
 
 void printUsage(const char* prog) {
     std::cout
-        << "Kullanim (7 Modullu Adli Bilisim Ozellik Cikarma Motoru - 133 Ozellik):\n"
-        << "  1) Tek Video Ozellik Cikarimi:\n"
-        << "     " << prog << " <video.mp4> [--out <dosya.csv>] [--append]\n\n"
-        << "  2) Toplu Veri Seti CSV Cikarma (Varsayilan: Dataset/features/cameras/<video>.csv + Dataset/features/all_features.csv):\n"
-        << "     " << prog << " --split <train|test|all> [secenekler]\n"
-        << "       --dataset <dizin>       Veri seti kok dizini (varsayilan: config/dataset.cfg)\n"
-        << "       --config <dosya>        Yapilandirma dosyasi (varsayilan: config/dataset.cfg)\n"
-        << "       --group <ad>            Sadece tek bir video grubunu isle (ornek: video-26)\n"
-        << "       --cameras-dir <dizin>   Kamera bazli CSV klasoru (varsayilan: ../Dataset/features/cameras)\n"
-        << "       --master-csv <dosya>    Birlesik ana CSV yolu (varsayilan: ../Dataset/features/all_features.csv)\n"
-        << "       --out <dosya.csv>       Opsiyonel: tek ozel bir CSV dosyasina yaz (kamera klasoru yerine)\n"
-        << "       --append                --out ile mevcut CSV dosyasinin sonuna ekle\n"
-        << "       --merge-only            Video islemeden mevcut kamera CSV'lerini all_features.csv'de birlestir\n"
-        << "       --threads <N>           Paralel isci thread sayisi (varsayilan: 4)\n"
-        << "       --limit <N>             Hizli deneme icin en fazla N video isle (0 = hepsi)\n";
+        << "Usage (7-Module Forensic Feature Extraction Engine - 133 Features):\n"
+        << "  1) Single Video Feature Extraction:\n"
+        << "     " << prog << " <video.mp4> [--out <file.csv>] [--append]\n\n"
+        << "  2) Batch Dataset CSV Extraction (Default: Dataset/features/cameras/<video>.csv + Dataset/features/all_features.csv):\n"
+        << "     " << prog << " --split <train|test|all> [options]\n"
+        << "       --dataset <dir>         Dataset root directory (default: config/dataset.cfg)\n"
+        << "       --config <file>         Configuration file (default: config/dataset.cfg)\n"
+        << "       --group <name>          Process only a single video group (e.g., video-26)\n"
+        << "       --cameras-dir <dir>     Per-camera CSV directory (default: ../Dataset/features/cameras)\n"
+        << "       --master-csv <file>     Merged master CSV path (default: ../Dataset/features/all_features.csv)\n"
+        << "       --out <file.csv>        Optional: write to a single custom CSV file (instead of cameras dir)\n"
+        << "       --append                With --out, append to an existing CSV file\n"
+        << "       --merge-only            Merge existing camera CSVs into all_features.csv without processing videos\n"
+        << "       --threads <N>           Number of parallel worker threads (default: 4)\n"
+        << "       --limit <N>             Process at most N videos for quick testing (0 = all)\n";
 }
 
 int runSingleVideoMode(int argc, char* argv[]) {
@@ -45,12 +45,12 @@ int runSingleVideoMode(int argc, char* argv[]) {
     for (int i = 2; i < argc; ++i) {
         const std::string arg = argv[i];
         if (arg == "--out") {
-            if (i + 1 >= argc) throw std::runtime_error("Eksik parametre degeri: --out");
+            if (i + 1 >= argc) throw std::runtime_error("Missing parameter value: --out");
             out_csv = argv[++i];
         } else if (arg == "--append") {
             append_mode = true;
         } else {
-            throw std::runtime_error("Bilinmeyen parametre (tek video modu): " + arg);
+            throw std::runtime_error("Unknown parameter (single video mode): " + arg);
         }
     }
 
@@ -62,7 +62,7 @@ int runSingleVideoMode(int argc, char* argv[]) {
     if (!out_csv.empty()) {
         const auto entry = forgery::DatasetScanner::inferFromPath(video_path);
         forgery::CsvWriter::writeSingle(out_csv, append_mode, entry, result);
-        std::cout << "\nCSV Kaydedildi         : " << out_csv << "\n";
+        std::cout << "\nCSV Saved              : " << out_csv << "\n";
     }
     return 0;
 }
@@ -84,7 +84,7 @@ int runBatchMode(int argc, char* argv[]) {
         const std::string arg = argv[i];
         auto nextVal = [&](const std::string& flag) -> std::string {
             if (i + 1 >= argc) {
-                throw std::runtime_error("Eksik parametre degeri: " + flag);
+                throw std::runtime_error("Missing parameter value: " + flag);
             }
             return argv[++i];
         };
@@ -112,15 +112,15 @@ int runBatchMode(int argc, char* argv[]) {
         } else if (arg == "--limit") {
             limit_videos = std::max(0, std::stoi(nextVal(arg)));
         } else {
-            throw std::runtime_error("Bilinmeyen parametre: " + arg);
+            throw std::runtime_error("Unknown parameter: " + arg);
         }
     }
 
     if (merge_only) {
         const size_t merged = forgery::CsvWriter::mergeCameraCsvs(cameras_dir, master_csv);
-        std::cout << "=== Birlesik Ana CSV Guncellendi ===\n";
-        std::cout << "Kamera Klasoru : " << cameras_dir << "\n";
-        std::cout << "Ana CSV        : " << master_csv << " (" << merged << " satir)\n";
+        std::cout << "=== Merged Master CSV Updated ===\n";
+        std::cout << "Cameras Dir    : " << cameras_dir << "\n";
+        std::cout << "Master CSV     : " << master_csv << " (" << merged << " rows)\n";
         return 0;
     }
 
@@ -138,7 +138,7 @@ int runBatchMode(int argc, char* argv[]) {
     } else if (split_str == "all") {
         split = forgery::DatasetSplit::All;
     } else {
-        throw std::runtime_error("Gecersiz --split degeri (train|test|all): " + split_str);
+        throw std::runtime_error("Invalid --split value (train|test|all): " + split_str);
     }
 
     std::vector<std::string> selected_groups;
@@ -160,24 +160,24 @@ int runBatchMode(int argc, char* argv[]) {
         entries.resize(static_cast<size_t>(limit_videos));
     }
     if (entries.empty()) {
-        throw std::runtime_error("Islenecek .mp4 video bulunamadi");
+        throw std::runtime_error("No .mp4 videos found to process");
     }
 
-    std::cout << "=== Toplu Ozellik Cikarma (Batch CSV) ===\n";
-    std::cout << "Veri Seti Koku : " << dataset_root << "\n";
-    std::cout << "Bolum (Split)  : " << split_str << " (";
+    std::cout << "=== Batch Feature Extraction (Batch CSV) ===\n";
+    std::cout << "Dataset Root   : " << dataset_root << "\n";
+    std::cout << "Split          : " << split_str << " (";
     for (size_t i = 0; i < selected_groups.size(); ++i) {
         if (i > 0) std::cout << ", ";
         std::cout << selected_groups[i];
     }
     std::cout << ")\n";
-    std::cout << "Video Sayisi   : " << entries.size() << "\n";
-    std::cout << "Paralel Thread : " << num_threads << "\n";
+    std::cout << "Video Count    : " << entries.size() << "\n";
+    std::cout << "Worker Threads : " << num_threads << "\n";
     if (!custom_out_csv.empty()) {
-        std::cout << "Cikti CSV      : " << custom_out_csv << "\n\n";
+        std::cout << "Output CSV     : " << custom_out_csv << "\n\n";
     } else {
-        std::cout << "Kamera CSV'ler : " << cameras_dir << "/<video>.csv\n";
-        std::cout << "Birlesik CSV   : " << master_csv << "\n\n";
+        std::cout << "Camera CSVs    : " << cameras_dir << "/<video>.csv\n";
+        std::cout << "Master CSV     : " << master_csv << "\n\n";
     }
 
     const auto batch_start = std::chrono::steady_clock::now();
@@ -194,14 +194,14 @@ int runBatchMode(int argc, char* argv[]) {
     const auto batch_end = std::chrono::steady_clock::now();
 
     const double total_sec = std::chrono::duration<double>(batch_end - batch_start).count();
-    std::cout << "\n=== Tamamlandi ===\n";
-    std::cout << "Basarili Video : " << ok_count << "/" << entries.size() << "\n";
-    std::cout << "Toplam Sure    : " << std::fixed << std::setprecision(1) << total_sec << " sn\n";
+    std::cout << "\n=== Completed ===\n";
+    std::cout << "Succeeded      : " << ok_count << "/" << entries.size() << "\n";
+    std::cout << "Total Time     : " << std::fixed << std::setprecision(1) << total_sec << " s\n";
     if (!custom_out_csv.empty()) {
-        std::cout << "CSV Kaydedildi : " << custom_out_csv << "\n";
+        std::cout << "CSV Saved      : " << custom_out_csv << "\n";
     } else {
-        std::cout << "Kamera Klasoru : " << cameras_dir << "\n";
-        std::cout << "Birlesik CSV   : " << master_csv << " (" << master_rows << " toplam satir)\n";
+        std::cout << "Cameras Dir    : " << cameras_dir << "\n";
+        std::cout << "Master CSV     : " << master_csv << " (" << master_rows << " total rows)\n";
     }
     return 0;
 }
@@ -226,7 +226,7 @@ int main(int argc, char* argv[]) {
         }
         return runBatchMode(argc, argv);
     } catch (const std::exception& ex) {
-        std::cerr << "Hata: " << ex.what() << "\n";
+        std::cerr << "Error: " << ex.what() << "\n";
         return 1;
     }
 }

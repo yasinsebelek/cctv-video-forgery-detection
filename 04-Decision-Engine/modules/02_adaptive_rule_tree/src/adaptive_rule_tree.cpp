@@ -15,9 +15,9 @@ namespace decision {
 namespace {
 
 enum class BoundType {
-    UnitUpper, // [0, 1] ust sinirli (NCC, near_dup_ratio, struct_ratio)
-    PosLower,  // >= 0 alt sinirli (coherence_std, coherence_mean, va_lag1, cn_std)
-    PosUpper   // >= 0 ustten sinirsiz (strict_sec)
+    UnitUpper, // Upper-bounded in [0, 1] (NCC, near_dup_ratio, struct_ratio)
+    PosLower,  // Lower-bounded >= 0 (coherence_std, coherence_mean, va_lag1, cn_std)
+    PosUpper   // Unbounded above >= 0 (strict_sec)
 };
 
 double computeBoundaryThreshold(const std::vector<double>& vals,
@@ -65,10 +65,10 @@ bool AdaptiveTreeConfig::saveToFile(const std::string& filepath) const {
 
     ofs << std::fixed << std::setprecision(6);
     ofs << "# ==============================================================================\n";
-    ofs << "# MODUL 02: IYILESTIRILMIS 8-DALLI OTOMATIK ADAPTIF KARAR AGACI ESIKLERI\n";
-    ofs << "# Egitim Kamerasi : " << n_train_cameras << " (" << n_train_videos << " video)\n";
-    ofs << "# Marj Carpani    : x" << margin_scale
-        << (adaptive_margin ? " (Adaptif sqrt(20/N))" : " (Sabit)") << "\n";
+    ofs << "# MODULE 02: IMPROVED 8-BRANCH AUTOMATIC ADAPTIVE RULE TREE THRESHOLDS\n";
+    ofs << "# Training Cameras: " << n_train_cameras << " (" << n_train_videos << " videos)\n";
+    ofs << "# Margin Scale    : x" << margin_scale
+        << (adaptive_margin ? " (Adaptive sqrt(20/N))" : " (Fixed)") << "\n";
     ofs << "# ==============================================================================\n\n";
     ofs << "d1_fs_ncc_mean_min=" << d1_fs_ncc_mean_min << "\n";
     ofs << "d2_fs_near_dup_ratio_min=" << d2_fs_near_dup_ratio_min << "\n";
@@ -90,7 +90,7 @@ void AdaptiveRuleTree::fit(const std::vector<VideoSample>& train_samples) {
         if (s.isAuthentic()) auth.push_back(s);
     }
     if (auth.empty()) {
-        throw std::runtime_error("AdaptiveRuleTree::fit icinde gercek (authentic) ornek yok!");
+        throw std::runtime_error("No authentic samples available in AdaptiveRuleTree::fit!");
     }
 
     cfg_ = AdaptiveTreeConfig{};
@@ -125,49 +125,49 @@ Prediction AdaptiveRuleTree::predict(const VideoSample& s) const {
     const double ncc = s.getFeature("fs_ncc_mean", 0.0);
     if (ncc > cfg_.d1_fs_ncc_mean_min) {
         pr.triggered_rules.push_back(
-            "Dal 1 [NCC Tavani]: fs_ncc_mean=" + fmt(ncc, 6) + " > " + fmt(cfg_.d1_fs_ncc_mean_min, 6));
+            "Branch 1 [NCC Ceiling]: fs_ncc_mean=" + fmt(ncc, 6) + " > " + fmt(cfg_.d1_fs_ncc_mean_min, 6));
     }
 
     const double near_dup = s.getFeature("fs_near_dup_ratio", 0.0);
     if (near_dup > cfg_.d2_fs_near_dup_ratio_min) {
         pr.triggered_rules.push_back(
-            "Dal 2 [Yakin Kopya]: fs_near_dup_ratio=" + fmt(near_dup, 4) + " > " + fmt(cfg_.d2_fs_near_dup_ratio_min, 4));
+            "Branch 2 [Near Duplicate]: fs_near_dup_ratio=" + fmt(near_dup, 4) + " > " + fmt(cfg_.d2_fs_near_dup_ratio_min, 4));
     }
 
     const double coh_std = s.getFeature("ma_coherence_std", 1.0);
     if (coh_std < cfg_.d3_ma_coherence_std_max) {
         pr.triggered_rules.push_back(
-            "Dal 3 [Yon Std]: ma_coherence_std=" + fmt(coh_std, 4) + " < " + fmt(cfg_.d3_ma_coherence_std_max, 4));
+            "Branch 3 [Coherence Std]: ma_coherence_std=" + fmt(coh_std, 4) + " < " + fmt(cfg_.d3_ma_coherence_std_max, 4));
     }
 
     const double coh_mean = s.getFeature("ma_coherence_mean", 1.0);
     if (coh_mean < cfg_.d4_ma_coherence_mean_max) {
         pr.triggered_rules.push_back(
-            "Dal 4 [Yon Ort]: ma_coherence_mean=" + fmt(coh_mean, 4) + " < " + fmt(cfg_.d4_ma_coherence_mean_max, 4));
+            "Branch 4 [Coherence Mean]: ma_coherence_mean=" + fmt(coh_mean, 4) + " < " + fmt(cfg_.d4_ma_coherence_mean_max, 4));
     }
 
     const double va1 = s.getFeature("va_temp_lag1_mean", 100.0);
     if (va1 < cfg_.d5_va_temp_lag1_mean_max) {
         pr.triggered_rules.push_back(
-            "Dal 5 [Variogram Lag1]: va_temp_lag1_mean=" + fmt(va1, 4) + " < " + fmt(cfg_.d5_va_temp_lag1_mean_max, 4));
+            "Branch 5 [Variogram Lag1]: va_temp_lag1_mean=" + fmt(va1, 4) + " < " + fmt(cfg_.d5_va_temp_lag1_mean_max, 4));
     }
 
     const double strict_sec = s.getFeature("si_longest_strict_sec", 0.0);
     if (strict_sec > cfg_.d6_si_longest_strict_sec_min) {
         pr.triggered_rules.push_back(
-            "Dal 6 [Saf Dondurma]: si_longest_strict_sec=" + fmt(strict_sec, 2) + "s > " + fmt(cfg_.d6_si_longest_strict_sec_min, 2) + "s");
+            "Branch 6 [Pure Freeze]: si_longest_strict_sec=" + fmt(strict_sec, 2) + "s > " + fmt(cfg_.d6_si_longest_strict_sec_min, 2) + "s");
     }
 
     const double struct_ratio = s.getFeature("si_longest_struct_ratio", 0.0);
     if (struct_ratio > cfg_.d7_si_longest_struct_ratio_min) {
         pr.triggered_rules.push_back(
-            "Dal 7 [Yapisal Donma]: si_longest_struct_ratio=" + fmt(struct_ratio, 4) + " > " + fmt(cfg_.d7_si_longest_struct_ratio_min, 4));
+            "Branch 7 [Structural Freeze]: si_longest_struct_ratio=" + fmt(struct_ratio, 4) + " > " + fmt(cfg_.d7_si_longest_struct_ratio_min, 4));
     }
 
     const double cn_std = s.getFeature("cn_consec_corr_std", 1.0);
     if (cn_std < cfg_.d8_cn_consec_corr_std_max) {
         pr.triggered_rules.push_back(
-            "Dal 8 [Sensor Std]: cn_consec_corr_std=" + fmt(cn_std, 5) + " < " + fmt(cfg_.d8_cn_consec_corr_std_max, 5));
+            "Branch 8 [Sensor Std]: cn_consec_corr_std=" + fmt(cn_std, 5) + " < " + fmt(cfg_.d8_cn_consec_corr_std_max, 5));
     }
 
     pr.is_forged = !pr.triggered_rules.empty();
@@ -176,7 +176,7 @@ Prediction AdaptiveRuleTree::predict(const VideoSample& s) const {
 }
 
 void AdaptiveRuleTree::printConfig(std::ostream& os, const AdaptiveTreeConfig& cfg) {
-    os << "  [Otomatik Esikler | " << cfg.n_train_cameras << " kamera | Marj x"
+    os << "  [Auto Thresholds | " << cfg.n_train_cameras << " cameras | Margin x"
        << std::fixed << std::setprecision(3) << cfg.margin_scale << "]\n";
     os << "    D1 fs_ncc_mean > " << std::setprecision(6) << cfg.d1_fs_ncc_mean_min
        << " | D2 fs_near_dup_ratio > " << std::setprecision(4) << cfg.d2_fs_near_dup_ratio_min << "\n";

@@ -35,7 +35,7 @@ def probe_video_meta(video_path: Path) -> Tuple[int, float, int, int]:
     cap = cv2.VideoCapture(str(video_path))
     if not cap.isOpened():
         cap.release()
-        raise IOError(f"Video açılamadı: {video_path}")
+        raise IOError(f"Failed to open video: {video_path}")
     try:
         fps = float(cap.get(cv2.CAP_PROP_FPS) or 25.0)
         width = int(round(cap.get(cv2.CAP_PROP_FRAME_WIDTH) or 0))
@@ -45,7 +45,7 @@ def probe_video_meta(video_path: Path) -> Tuple[int, float, int, int]:
         if width <= 0 or height <= 0:
             ok, frame = cap.read()
             if not ok or frame is None:
-                raise IOError(f"Videodan kare okunamadı: {video_path}")
+                raise IOError(f"Failed to read frame from video: {video_path}")
             height, width = frame.shape[:2]
             if frame_count <= 0:
                 frame_count = 1
@@ -58,7 +58,7 @@ def probe_video_meta(video_path: Path) -> Tuple[int, float, int, int]:
         cap.release()
 
     if frame_count <= 0 or width <= 0 or height <= 0:
-        raise IOError(f"Geçersiz video metadata: {video_path}")
+        raise IOError(f"Invalid video metadata: {video_path}")
     return frame_count, fps, width, height
 
 
@@ -67,7 +67,7 @@ def iter_video_frames(video_path: Path) -> Iterator[Tuple[int, np.ndarray]]:
     cap = cv2.VideoCapture(str(video_path))
     if not cap.isOpened():
         cap.release()
-        raise IOError(f"Video açılamadı: {video_path}")
+        raise IOError(f"Failed to open video: {video_path}")
     idx = 0
     try:
         while True:
@@ -86,7 +86,7 @@ def read_frame_at(video_path: Path, frame_index: int) -> np.ndarray:
     cap = cv2.VideoCapture(str(video_path))
     if not cap.isOpened():
         cap.release()
-        raise IOError(f"Video açılamadı: {video_path}")
+        raise IOError(f"Failed to open video: {video_path}")
     try:
         cap.set(cv2.CAP_PROP_POS_FRAMES, target)
         ret, frame = cap.read()
@@ -106,7 +106,7 @@ def read_frame_at(video_path: Path, frame_index: int) -> np.ndarray:
             cur += 1
         if last_valid is not None:
             return last_valid
-        raise IOError(f"Kare #{target} okunamadı: {video_path}")
+        raise IOError(f"Failed to read frame #{target}: {video_path}")
     finally:
         cap.release()
 
@@ -120,7 +120,7 @@ def read_frame_range(video_path: Path, start_frame: int, end_frame: int) -> List
     cap = cv2.VideoCapture(str(video_path))
     if not cap.isOpened():
         cap.release()
-        raise IOError(f"Video açılamadı: {video_path}")
+        raise IOError(f"Failed to open video: {video_path}")
 
     frames: List[np.ndarray] = []
     try:
@@ -150,7 +150,7 @@ def read_frame_range(video_path: Path, start_frame: int, end_frame: int) -> List
         cap.release()
 
     if not frames:
-        raise IOError(f"Kare aralığı [{start}..{end}] okunamadı: {video_path}")
+        raise IOError(f"Failed to read frame range [{start}..{end}]: {video_path}")
     return frames
 
 
@@ -163,7 +163,7 @@ def iter_frames_at_indices(video_path: Path, indices: Sequence[int]) -> Iterator
     cap = cv2.VideoCapture(str(video_path))
     if not cap.isOpened():
         cap.release()
-        raise IOError(f"Video açılamadı: {video_path}")
+        raise IOError(f"Failed to open video: {video_path}")
     try:
         first_target = sorted_targets[0]
         cur = 0
@@ -204,7 +204,7 @@ def write_frames_ffmpeg(
     """Encode BGR frames to H.264 MP4 via FFmpeg stdin pipe matching Phase 1 encoding parameters."""
     ffmpeg_bin = resolve_binary(FFMPEG_BINARY)
     if not ffmpeg_bin:
-        raise FileNotFoundError(f"FFmpeg bulunamadı: {FFMPEG_BINARY}")
+        raise FileNotFoundError(f"FFmpeg not found: {FFMPEG_BINARY}")
 
     out = Path(output_path)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -254,5 +254,5 @@ def write_frames_ffmpeg(
     stderr_bytes = proc.stderr.read() if proc.stderr is not None else b""
     ret = proc.wait()
     if ret != 0:
-        raise RuntimeError(f"FFmpeg kodlama hatası (kod={ret}): {stderr_bytes.decode('utf-8', errors='replace')}")
+        raise RuntimeError(f"FFmpeg encoding failed (code={ret}): {stderr_bytes.decode('utf-8', errors='replace')}")
     return out

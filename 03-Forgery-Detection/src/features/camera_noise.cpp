@@ -10,9 +10,9 @@ namespace forgery {
 CameraNoiseModule::CameraNoiseModule(size_t prnu_warmup_frames)
     : prnu_warmup_frames_(prnu_warmup_frames) {}
 
-// Yerel Uyarlamali Wiener Gurultu Cikarici (5x5 pencere):
-// - Duz bolgelerde (yerel varyans <= gurultu tabani): I_hat ~= mu -> W = I - mu (saf sensor gurultusu)
-// - Keskin kenarlarda (yerel varyans >> gurultu tabani): I_hat ~= I -> W ~= 0 (sahne kenari bastirilir)
+// Local Adaptive Wiener Noise Extractor (5x5 window):
+// - In flat regions (local variance <= noise floor): I_hat ~= mu -> W = I - mu (pure sensor noise)
+// - On sharp edges (local variance >> noise floor): I_hat ~= I -> W ~= 0 (scene edges suppressed)
 cv::Mat CameraNoiseModule::extractWienerNoise(const cv::Mat& y_frame) {
     cv::Mat f;
     y_frame.convertTo(f, CV_32F);
@@ -21,14 +21,14 @@ cv::Mat CameraNoiseModule::extractWienerNoise(const cv::Mat& y_frame) {
     cv::boxFilter(f, mu, CV_32F, cv::Size(5, 5));
     cv::boxFilter(f.mul(f), mu2, CV_32F, cv::Size(5, 5));
 
-    // Yerel varyans: Var(X) = E[X^2] - E[X]^2 (sayisal negatiflere karsi 0 ile sinirlanir)
+    // Local variance: Var(X) = E[X^2] - E[X]^2 (clamped to 0 against numerical negatives)
     cv::Mat local_var = mu2 - mu.mul(mu);
     cv::max(local_var, 0.0f, local_var);
 
-    // MATLAB wiener2 yaklasimi: kare geneli ortalama yerel varyans gurultu tabani olarak kullanilir
+    // MATLAB wiener2 approach: frame-wide mean local variance is used as the noise floor
     const float noise_var = std::max(1e-3f, static_cast<float>(cv::mean(local_var)[0]));
 
-    // Wiener kazanci: g = max(0, local_var - noise_var) / max(local_var, noise_var)
+    // Wiener gain: g = max(0, local_var - noise_var) / max(local_var, noise_var)
     cv::Mat num_var = local_var - noise_var;
     cv::max(num_var, 0.0f, num_var);
 
@@ -38,12 +38,12 @@ cv::Mat CameraNoiseModule::extractWienerNoise(const cv::Mat& y_frame) {
     cv::Mat gain;
     cv::divide(num_var, den_var, gain);
 
-    // Temizlenmis tahmin: I_hat = mu + gain * (I - mu)
-    // Sensor gurultusu:   W = I - I_hat = (1 - gain) * (I - mu)
+    // Denoised estimate: I_hat = mu + gain * (I - mu)
+    // Sensor noise:      W = I - I_hat = (1 - gain) * (I - mu)
     cv::Mat centered = f - mu;
     cv::Mat noise = (1.0f - gain).mul(centered);
 
-    // Sifir-ortalamali hale getir (parlaklik ofsetini temizle)
+    // Zero-mean normalize (remove brightness offset)
     noise -= static_cast<float>(cv::mean(noise)[0]);
     return noise;
 }
@@ -116,7 +116,7 @@ void CameraNoiseModule::init(const VideoMeta& /*meta*/) {
 }
 
 void CameraNoiseModule::processFrame(const FramePacket& packet) {
-    // 1. Orijinal cozunurluklu ham Y karesinden Wiener sensor gurultusunu (W_t) cikar
+    // 1. Extract Wiener sensor noise (W_t) from the full-resolution raw Y frame
     cv::Mat noise = extractWienerNoise(packet.y_frame);
 
     const double energy = cv::mean(noise.mul(noise))[0];
@@ -124,32 +124,32 @@ void CameraNoiseModule::processFrame(const FramePacket& packet) {
     noise_std_stats_.push(noise_std, packet.index);
     frame_noise_energy_sum_ += energy;
 
-    // 2. 4x4 mekansal blok gurultu tutarliligini olc (her 5 karede bir ornekleyerek hizli tut)
+    // 2. Measure 4x4 spatial block noise consistency (sample every 5 frames for speed)
     if (packet.index % 5 == 0) {
         spatial_cv_stats_.push(computeSpatialBlockCV(noise), packet.index);
     }
 
-    // 3. Ardisik kareler arasi gurultu korelasyonu: NCC(W_{t-1}, W_t)
+    // 3. Inter-frame noise correlation: NCC(W_{t-1}, W_t)
     if (!prev_noise_.empty()) {
         const double c_corr = computeNoiseNCC(prev_noise_, noise);
         consec_corr_stats_.push(c_corr, prev_idx_);
     }
 
-    // 4. Isinma karelerinden sonra mevcut kareyi biriken kamera parmak izi (prnu_sum_) ile kiyasla
-    //    (NCC olcekten bagimsiz oldugu icin prnu_sum_'i N'ye bolmeye gerek yoktur)
+    // 4. After warmup frames, compare current frame against the running camera fingerprint (prnu_sum_)
+    //    (Since NCC is scale-invariant, dividing prnu_sum_ by N is unnecessary)
     if (frame_count_ >= prnu_warmup_frames_ && !prnu_sum_.empty()) {
         const double p_corr = computeNoiseNCC(prnu_sum_, noise);
         prnu_corr_stats_.push(p_corr, packet.index);
     }
 
-    // 5. Akan kamera parmak izi toplamini guncelle
+    // 5. Update running camera fingerprint sum
     if (prnu_sum_.empty()) {
         prnu_sum_ = noise.clone();
     } else {
         prnu_sum_ += noise;
     }
 
-    // 6. Yalnizca son gurultu haritasini tut (eskisi otomatik birakilir)
+    // 6. Retain only the latest noise map (previous map is released automatically)
     prev_noise_ = std::move(noise);
     prev_idx_ = packet.index;
     ++frame_count_;
@@ -162,7 +162,7 @@ void CameraNoiseModule::finalize() {
     features_.prnu_corr = prnu_corr_stats_.finalize();
     features_.spatial_block_cv = spatial_cv_stats_.finalize();
 
-    // Nihai ortalama parmak izi enerjisi ve PRNU kalicilik orani
+    // Final mean fingerprint energy and PRNU persistence ratio
     if (frame_count_ > 0 && !prnu_sum_.empty()) {
         const double n = static_cast<double>(frame_count_);
         cv::Mat prnu_mean = prnu_sum_ / static_cast<float>(n);
@@ -174,38 +174,38 @@ void CameraNoiseModule::finalize() {
         }
     }
 
-    // Analiz bittigi anda tum matrisleri RAM'den temizle
+    // Release all matrices from RAM once analysis finishes
     prnu_sum_.release();
     prev_noise_.release();
 }
 
 void CameraNoiseModule::printSummary(std::ostream& os) const {
-    os << "=== [7/7] Camera Noise Analysis (Kamera Gurultusu & PRNU) ===\n";
+    os << "=== [7/7] Camera Noise Analysis (Sensor Noise & PRNU) ===\n";
     os << std::fixed << std::setprecision(5);
 
-    os << "Gurultu Std (W_t)    -> mean: " << features_.noise_std.mean
+    os << "Noise Std (W_t)      -> mean: " << features_.noise_std.mean
        << " | std: " << features_.noise_std.stddev
        << " | min: " << features_.noise_std.min_val
        << " | max: " << features_.noise_std.max_val << "\n";
 
-    os << "Ardisik Gurultu Corr -> mean: " << features_.consec_noise_corr.mean
+    os << "Consec Noise Corr    -> mean: " << features_.consec_noise_corr.mean
        << " | std: " << features_.consec_noise_corr.stddev
        << " | min: " << features_.consec_noise_corr.min_val
-       << " (kare " << features_.consec_noise_corr.min_idx << "->"
+       << " (frame " << features_.consec_noise_corr.min_idx << "->"
        << (features_.consec_noise_corr.min_idx + 1) << ")"
        << " | min_z: " << features_.consec_noise_corr.min_zscore << "\n";
 
-    os << "PRNU Parmak Izi Corr -> mean: " << features_.prnu_corr.mean
+    os << "PRNU Fingerprint Corr-> mean: " << features_.prnu_corr.mean
        << " | std: " << features_.prnu_corr.stddev
        << " | min: " << features_.prnu_corr.min_val
-       << " (kare " << features_.prnu_corr.min_idx << ")"
+       << " (frame " << features_.prnu_corr.min_idx << ")"
        << " | min_z: " << features_.prnu_corr.min_zscore << "\n";
 
-    os << "4x4 Blok Gurultu CV  -> mean: " << features_.spatial_block_cv.mean
+    os << "4x4 Block Noise CV   -> mean: " << features_.spatial_block_cv.mean
        << " | std: " << features_.spatial_block_cv.stddev << "\n";
 
-    os << "PRNU Kalicilik Orani : " << features_.prnu_persistence_ratio
-       << " (saf donma ~= 1.0 | beyaz gurultu ~= 0.0) | final_enerji: "
+    os << "PRNU Persistence     : " << features_.prnu_persistence_ratio
+       << " (pure freeze ~= 1.0 | white noise ~= 0.0) | final_energy: "
        << features_.prnu_final_energy << "\n\n";
 }
 

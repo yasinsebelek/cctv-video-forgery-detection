@@ -7,7 +7,7 @@
 
 namespace decision {
 
-// Modul 02: Iyilesitirilmis 8-dalli kamera-bagimsiz karar agacinin otomatik hesaplanan esikleri
+// Module 02: Automatically computed thresholds for the improved 8-branch camera-agnostic rule tree
 struct AdaptiveTreeConfig {
     double d1_fs_ncc_mean_min = 0.0;
     double d2_fs_near_dup_ratio_min = 0.0;
@@ -26,9 +26,9 @@ struct AdaptiveTreeConfig {
     bool saveToFile(const std::string& filepath) const;
 };
 
-// MODUL 02: Iyilesitirilmis 8-Dalli Otomatik Adaptif Karar Agaci
-// Modul 01'de yanlis alarm patlatan 3 kirilgan dal (cn_min_z, ra_min_z, iframe_ratio)
-// cikarilmis; yerine kamera-bagimsiz 8 sureklilik/variogram/hareket dali eklenmistir.
+// MODULE 02: Improved 8-Branch Automatically Adaptive Rule Tree
+// The 3 fragile branches that caused false alarms in Module 01 (cn_min_z, ra_min_z, iframe_ratio)
+// were removed and replaced with 8 camera-agnostic continuity/variogram/motion branches.
 class AdaptiveRuleTree : public IClassifierModel {
 public:
     static constexpr int kBranchCount = 8;
@@ -37,15 +37,15 @@ public:
 
     std::string name() const override { return "02_adaptive_rule_tree"; }
 
-    // Yalnizca egitim kumesindeki gercek (authentic) videolardan 8 esigi otomatik hesaplar
+    // Automatically computes the 8 thresholds exclusively from authentic videos in the training set
     void fit(const std::vector<VideoSample>& train_samples) override;
 
-    // 8 daldan en az biri tetiklenirse SAHTE, hicbiri tetiklenmezse GERCEK dondurur
+    // Returns FORGED if at least one of the 8 branches triggers, otherwise AUTHENTIC
     Prediction predict(const VideoSample& sample) const override;
 
     const AdaptiveTreeConfig& config() const { return cfg_; }
 
-    // Hesaplanan esikleri terminale okunakli yazdirir
+    // Prints the computed thresholds cleanly to stdout/stream
     static void printConfig(std::ostream& os, const AdaptiveTreeConfig& cfg);
 
 private:

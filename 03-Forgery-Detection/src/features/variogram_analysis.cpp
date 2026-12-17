@@ -8,7 +8,7 @@ namespace forgery {
 VariogramAnalysisModule::VariogramAnalysisModule(int spatial_sample_stride)
     : spatial_sample_stride_(std::max(1, spatial_sample_stride)) {}
 
-// Zamansal semivariogram: gamma_T(tau) = 0.5 * mean((I_t - I_{t - tau})^2)
+// Temporal semivariogram: gamma_T(tau) = 0.5 * mean((I_t - I_{t - tau})^2)
 double VariogramAnalysisModule::computeTemporalSemivariance(const cv::Mat& img1,
                                                             const cv::Mat& img2) {
     cv::Mat f1, f2, diff;
@@ -19,8 +19,8 @@ double VariogramAnalysisModule::computeTemporalSemivariance(const cv::Mat& img1,
     return 0.5 * cv::mean(sq)[0];
 }
 
-// Mekansal semivariogram: yatay ve dikey h piksel kaydirilmis farklarin yari-varyansi
-// Formul: 0.5 * (mean((I(x,y) - I(x+h,y))^2) + mean((I(x,y) - I(x,y+h))^2)) / 2
+// Spatial semivariogram: semivariance of horizontal and vertical h-pixel shifted differences
+// Formula: 0.5 * (mean((I(x,y) - I(x+h,y))^2) + mean((I(x,y) - I(x,y+h))^2)) / 2
 double VariogramAnalysisModule::computeSpatialSemivariance(const cv::Mat& img, int h) {
     if (img.cols <= h || img.rows <= h) {
         return 0.0;
@@ -29,11 +29,11 @@ double VariogramAnalysisModule::computeSpatialSemivariance(const cv::Mat& img, i
     cv::Mat f;
     img.convertTo(f, CV_32F);
 
-    // Yatay farklar: I(y, x + h) - I(y, x)
+    // Horizontal differences: I(y, x + h) - I(y, x)
     cv::Mat dx = f(cv::Rect(h, 0, f.cols - h, f.rows)) - f(cv::Rect(0, 0, f.cols - h, f.rows));
     const double gamma_x = 0.5 * cv::mean(dx.mul(dx))[0];
 
-    // Dikey farklar: I(y + h, x) - I(y, x)
+    // Vertical differences: I(y + h, x) - I(y, x)
     cv::Mat dy = f(cv::Rect(0, h, f.cols, f.rows - h)) - f(cv::Rect(0, 0, f.cols, f.rows - h));
     const double gamma_y = 0.5 * cv::mean(dy.mul(dy))[0];
 
@@ -55,7 +55,7 @@ void VariogramAnalysisModule::init(const VideoMeta& /*meta*/) {
 void VariogramAnalysisModule::processFrame(const FramePacket& packet) {
     const size_t w_size = window_.size();
 
-    // 1. Kayan pencereden zamansal gecikme (lag = 1, 2, 4, 8) semivariogramlarini hesapla
+    // 1. Compute temporal lag semivariograms (lag = 1, 2, 4, 8) from the sliding window
     //    window_.back() = I_{t-1}, window_[w_size - lag] = I_{t - lag}
     if (w_size >= 1) {
         temp_lag1_stats_.push(
@@ -74,14 +74,14 @@ void VariogramAnalysisModule::processFrame(const FramePacket& packet) {
             computeTemporalSemivariance(packet.y_frame, window_[w_size - 8]), packet.index);
     }
 
-    // 2. Mekansal semivariogram (h = 1, 2, 4 piksel) -> belirlenen adimla orneklenir
+    // 2. Spatial semivariogram (h = 1, 2, 4 pixels) -> sampled at configured stride
     if (packet.index % spatial_sample_stride_ == 0) {
         spatial_h1_stats_.push(computeSpatialSemivariance(packet.y_frame, 1), packet.index);
         spatial_h2_stats_.push(computeSpatialSemivariance(packet.y_frame, 2), packet.index);
         spatial_h4_stats_.push(computeSpatialSemivariance(packet.y_frame, 4), packet.index);
     }
 
-    // 3. Pencereyi guncelle (maksimum 8 kare tutulur, en eski kare otomatik birakilir)
+    // 3. Update sliding window (retains at most 8 frames; oldest frame is dropped automatically)
     window_.push_back(packet.y_frame);
     if (window_.size() > kMaxTemporalLag) {
         window_.pop_front();
@@ -98,7 +98,7 @@ void VariogramAnalysisModule::finalize() {
     features_.spatial_h2 = spatial_h2_stats_.finalize();
     features_.spatial_h4 = spatial_h4_stats_.finalize();
 
-    // Zamansal buyume orani ve nugget-to-sill orani
+    // Temporal growth ratio and nugget-to-sill ratio
     const double g1 = features_.temp_lag1.mean;
     const double g2 = features_.temp_lag2.mean;
     const double g4 = features_.temp_lag4.mean;
@@ -111,8 +111,8 @@ void VariogramAnalysisModule::finalize() {
         features_.temp_nugget_ratio = g1 / g8;
     }
 
-    // Log-log Hurst egimi: x = log(tau), y = log(gamma_T(tau)), tau = {1, 2, 4, 8}
-    // En kucuk kareler dogrusal regresyon egimi
+    // Log-log Hurst slope: x = log(tau), y = log(gamma_T(tau)), tau = {1, 2, 4, 8}
+    // Ordinary least squares linear regression slope
     if (g1 > 1e-12 && g2 > 1e-12 && g4 > 1e-12 && g8 > 1e-12) {
         const double xs[4] = {std::log(1.0), std::log(2.0), std::log(4.0), std::log(8.0)};
         const double ys[4] = {std::log(g1), std::log(g2), std::log(g4), std::log(g8)};
@@ -138,34 +138,34 @@ void VariogramAnalysisModule::finalize() {
         }
     }
 
-    // Mekansal buyume orani ve h=1 degisim katsayisi (CV = std / mean)
+    // Spatial growth ratio and h=1 coefficient of variation (CV = std / mean)
     if (features_.spatial_h1.mean > 1e-9) {
         features_.spatial_growth_ratio_4_1 = features_.spatial_h4.mean / features_.spatial_h1.mean;
         features_.spatial_h1_cv = features_.spatial_h1.stddev / features_.spatial_h1.mean;
     }
 
-    // Penceredeki tum kareleri bellekten birak
+    // Release all frames held in the sliding window
     window_.clear();
 }
 
 void VariogramAnalysisModule::printSummary(std::ostream& os) const {
-    os << "=== [5/7] Variogram Analysis (Mekansal & Zamansal Variogram) ===\n";
+    os << "=== [5/7] Variogram Analysis (Spatial & Temporal Semivariogram) ===\n";
     os << std::fixed << std::setprecision(4);
 
-    os << "Zamansal gamma_T -> lag1: " << features_.temp_lag1.mean
+    os << "Temporal gamma_T -> lag1: " << features_.temp_lag1.mean
        << " | lag2: " << features_.temp_lag2.mean
        << " | lag4: " << features_.temp_lag4.mean
        << " | lag8: " << features_.temp_lag8.mean << "\n";
 
-    os << "Zamansal Profil  -> buyume(8/1): " << features_.temp_growth_ratio_8_1
+    os << "Temporal Profile -> growth(8/1): " << features_.temp_growth_ratio_8_1
        << " | nugget(1/8): " << features_.temp_nugget_ratio
-       << " | log_egim: " << features_.temp_log_slope
-       << " (beyaz gurultu ~= 0.0)\n";
+       << " | log_slope: " << features_.temp_log_slope
+       << " (white noise ~= 0.0)\n";
 
-    os << "Mekansal gamma_S -> h1: " << features_.spatial_h1.mean
+    os << "Spatial gamma_S  -> h1: " << features_.spatial_h1.mean
        << " | h2: " << features_.spatial_h2.mean
        << " | h4: " << features_.spatial_h4.mean
-       << " | buyume(4/1): " << features_.spatial_growth_ratio_4_1
+       << " | growth(4/1): " << features_.spatial_growth_ratio_4_1
        << " | h1_CV: " << std::setprecision(5) << features_.spatial_h1_cv << "\n\n";
 }
 

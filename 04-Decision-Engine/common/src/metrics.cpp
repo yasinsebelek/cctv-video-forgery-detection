@@ -145,31 +145,31 @@ void Evaluator::printReport(std::ostream& os,
                             const EvalMetrics& m,
                             bool show_fp_details) {
     os << "\n=== " << title << " ===\n";
-    os << "Toplam Video      : " << m.total
-       << " (Gercek: " << (m.tn + m.fp)
-       << " | Sahte: " << (m.tp + m.fn) << ")\n";
+    os << "Total Videos      : " << m.total
+       << " (Authentic: " << (m.tn + m.fp)
+       << " | Forged: " << (m.tp + m.fn) << ")\n";
     os << "Confusion Matrix  : TN=" << m.tn << " | FP=" << m.fp
        << " | TP=" << m.tp << " | FN=" << m.fn << "\n";
 
     os << std::fixed << std::setprecision(2);
-    os << "Specificity (TNR) : %" << m.specificity
-       << " (" << m.tn << "/" << (m.tn + m.fp) << " gercek dogru)\n";
-    os << "Recall      (TPR) : %" << m.recall
-       << " (" << m.tp << "/" << (m.tp + m.fn) << " sahte yakalandi)\n";
-    os << "Balanced Accuracy : %" << m.balanced_accuracy << "\n";
-    os << "Precision / F1    : %" << m.precision << " / %" << m.f1_score
-       << "  (Genel Acc: %" << m.accuracy << ")\n";
+    os << "Specificity (TNR) : " << m.specificity << "%"
+       << " (" << m.tn << "/" << (m.tn + m.fp) << " authentic correct)\n";
+    os << "Recall      (TPR) : " << m.recall << "%"
+       << " (" << m.tp << "/" << (m.tp + m.fn) << " forged detected)\n";
+    os << "Balanced Accuracy : " << m.balanced_accuracy << "%\n";
+    os << "Precision / F1    : " << m.precision << "% / " << m.f1_score << "%"
+       << "  (Overall Acc: " << m.accuracy << "%)\n";
 
     os << std::setprecision(1);
-    os << "Saldiri Bazli     : frame_freezing=" << m.ff_correct << "/" << m.ff_total
-       << " (%" << m.ffRecall() << ")"
+    os << "Per-Attack Recall : frame_freezing=" << m.ff_correct << "/" << m.ff_total
+       << " (" << m.ffRecall() << "%)"
        << " | temporal_looping=" << m.tl_correct << "/" << m.tl_total
-       << " (%" << m.tlRecall() << ")"
+       << " (" << m.tlRecall() << "%)"
        << " | region_freezing=" << m.rf_correct << "/" << m.rf_total
-       << " (%" << m.rfRecall() << ")\n";
+       << " (" << m.rfRecall() << "%)\n";
 
     if (show_fp_details && !m.fp_details.empty()) {
-        os << "Yanlis Alarmlar (FP - " << m.fp_details.size() << "):\n";
+        os << "False Alarms (FP - " << m.fp_details.size() << "):\n";
         for (const auto& d : m.fp_details) {
             os << "  - " << d << "\n";
         }
@@ -187,21 +187,21 @@ void Evaluator::printFoldTable(std::ostream& os,
 
     os << "\n=== " << title << " ===\n";
     os << std::left
-       << std::setw(6) << "Tur"
-       << std::setw(static_cast<int>(cam_w)) << "Kor Test Kamerasi"
-       << std::setw(14) << "Gercek(TN/N)"
-       << std::setw(15) << "Sahte(TP/P)"
+       << std::setw(6) << "Fold"
+       << std::setw(static_cast<int>(cam_w)) << "Blind Test Camera"
+       << std::setw(14) << "Auth(TN/N)"
+       << std::setw(15) << "Forged(TP/P)"
        << std::setw(10) << "BalAcc"
-       << "Not / FP Sebebi\n";
+       << "Note / FP Reason\n";
     os << std::string(cam_w + 68, '-') << "\n";
 
     os << std::fixed << std::setprecision(1);
     for (const auto& f : m.fold_summaries) {
         std::string g_str = std::to_string(f.tn) + "/" + std::to_string(f.tn + f.fp);
         std::string s_str = std::to_string(f.tp) + "/" + std::to_string(f.tp + f.fn) +
-                            " (%" + std::to_string(static_cast<int>(f.recall + 0.5)) + ")";
+                            " (" + std::to_string(static_cast<int>(f.recall + 0.5)) + "%)";
         std::ostringstream ba_oss;
-        ba_oss << "%" << std::fixed << std::setprecision(1) << f.balanced_accuracy;
+        ba_oss << std::fixed << std::setprecision(1) << f.balanced_accuracy << "%";
         os << std::left
            << std::setw(6) << ("#" + std::to_string(f.fold_index))
            << std::setw(static_cast<int>(cam_w)) << f.test_cameras
@@ -236,7 +236,7 @@ bool Evaluator::savePredictionsCsv(const std::string& filepath, const EvalMetric
             << csvEscape(s.attack_type) << ","
             << csvEscape(s.subtype) << ","
             << csvEscape(s.filename) << ","
-            << (actual_forged ? "SAHTE" : "GERCEK") << ","
+            << (actual_forged ? "FORGED" : "AUTHENTIC") << ","
             << pr.verdictLabel() << ","
             << (correct ? "1" : "0") << ","
             << std::fixed << std::setprecision(4) << pr.score << ","

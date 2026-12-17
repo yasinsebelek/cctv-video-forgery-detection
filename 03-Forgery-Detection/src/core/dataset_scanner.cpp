@@ -25,7 +25,7 @@ std::string trim(const std::string& s) {
     return s.substr(start, end - start);
 }
 
-// "video-12" gibi klasor adindan 12 sayisini cikarir (dogal sayisal siralama icin)
+// Extracts numeric ID (e.g., 12 from "video-12") for natural numeric sorting
 int parseGroupNumber(const std::string& group_name) {
     size_t pos = group_name.find_last_not_of("0123456789");
     if (pos == std::string::npos) {
@@ -37,14 +37,14 @@ int parseGroupNumber(const std::string& group_name) {
     return -1;
 }
 
-// Dosya adindan alt saldiri tipini (subtype) cikarir:
-// Ornek: "video-1_freeze_partial_noisy.mp4" -> "partial_noisy"
+// Extracts attack subtype from filename stem:
+// Example: "video-1_freeze_partial_noisy.mp4" -> "partial_noisy"
 std::string parseSubtype(const std::string& filename_stem, const std::string& attack_type) {
     if (attack_type == "authentic") {
         return "authentic";
     }
 
-    // Bilinen anahtar kelimelerden sonrasini temiz alt-tip olarak al
+    // Take everything after known markers as the clean subtype
     const std::vector<std::string> markers = {"_freeze_", "_region_", "_loop_"};
     for (const auto& marker : markers) {
         const size_t idx = filename_stem.find(marker);
@@ -60,7 +60,7 @@ std::string parseSubtype(const std::string& filename_stem, const std::string& at
 std::string DatasetScanner::loadDatasetRootFromConfig(const std::string& config_path) {
     std::ifstream in(config_path);
     if (!in.is_open()) {
-        throw std::runtime_error("Yapilandirma dosyasi acilamadi: " + config_path);
+        throw std::runtime_error("Failed to open configuration file: " + config_path);
     }
 
     std::string line;
@@ -80,7 +80,7 @@ std::string DatasetScanner::loadDatasetRootFromConfig(const std::string& config_
         }
     }
 
-    throw std::runtime_error("dataset_root anahtari bulunamadi: " + config_path);
+    throw std::runtime_error("dataset_root key not found: " + config_path);
 }
 
 std::vector<DatasetEntry> DatasetScanner::scan(const std::string& dataset_root,
@@ -88,10 +88,10 @@ std::vector<DatasetEntry> DatasetScanner::scan(const std::string& dataset_root,
                                                std::vector<std::string>* selected_groups_out) {
     const fs::path root_path(dataset_root);
     if (!fs::exists(root_path) || !fs::is_directory(root_path)) {
-        throw std::runtime_error("Veri seti kok dizini bulunamadi: " + dataset_root);
+        throw std::runtime_error("Dataset root directory not found: " + dataset_root);
     }
 
-    // 1. Kok dizindeki tum "video-X" klasorlerini bul ve sayisal sirala (video-1 .. video-14)
+    // 1. Find all "video-X" directories under the root and sort numerically (video-1 .. video-14)
     struct GroupDir {
         std::string name;
         int number = 0;
@@ -112,7 +112,7 @@ std::vector<DatasetEntry> DatasetScanner::scan(const std::string& dataset_root,
     }
 
     if (groups.empty()) {
-        throw std::runtime_error("Gecerli video-X/videos klasoru bulunamadi: " + dataset_root);
+        throw std::runtime_error("No valid video-X/videos directory found: " + dataset_root);
     }
 
     std::sort(groups.begin(), groups.end(), [](const GroupDir& a, const GroupDir& b) {
@@ -122,7 +122,7 @@ std::vector<DatasetEntry> DatasetScanner::scan(const std::string& dataset_root,
         return a.name < b.name;
     });
 
-    // 2. Sifir veri sizintisi (zero data leakage) icin video grubu bazli %50 / %50 bolme
+    // 2. Group-based 50% / 50% split for zero data leakage
     const size_t total_groups = groups.size();
     const size_t half = total_groups / 2;
 
@@ -140,7 +140,7 @@ std::vector<DatasetEntry> DatasetScanner::scan(const std::string& dataset_root,
         selected_groups_out->clear();
     }
 
-    // 3. Secilen gruplarin altindaki tum kategori klasorlerini ve .mp4 dosyalarini topla
+    // 3. Collect all category folders and .mp4 files under the selected groups
     std::vector<DatasetEntry> entries;
     for (size_t gi = start_idx; gi < end_idx; ++gi) {
         const auto& grp = groups[gi];
@@ -202,7 +202,7 @@ DatasetEntry DatasetScanner::inferFromPath(const std::string& video_path) {
     e.subtype = "unknown";
     e.label = -1;
 
-    // Beklenen veri seti yolu: .../video-X/videos/<attack_type>/<filename>.mp4
+    // Expected dataset path: .../video-X/videos/<attack_type>/<filename>.mp4
     if (p.has_parent_path()) {
         const fs::path cat_dir = p.parent_path();
         const std::string cat_name = cat_dir.filename().string();

@@ -270,7 +270,7 @@ class SingleFrameFreezer:
 
         for variant in variants:
             if variant not in FREEZING_VARIANTS:
-                raise ValueError(f"Geçersiz varyasyon '{variant}'. Seçenekler: {', '.join(FREEZING_VARIANTS)}")
+                raise ValueError(f"Invalid variant '{variant}'. Options: {', '.join(FREEZING_VARIANTS)}")
             rep = self._synthesize_variant(
                 video_path=video_path,
                 frozen_frame=frozen_frame,

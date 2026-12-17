@@ -53,13 +53,13 @@ VideoLoader::VideoLoader(const std::string& filepath, int decoder_threads) {
     int ret = avformat_open_input(&fmt_ctx_, filepath.c_str(), nullptr, nullptr);
     if (ret < 0) {
         cleanup();
-        throw std::runtime_error("Video acilamadi (" + filepath + "): " + avErrToString(ret));
+        throw std::runtime_error("Failed to open video (" + filepath + "): " + avErrToString(ret));
     }
 
     ret = avformat_find_stream_info(fmt_ctx_, nullptr);
     if (ret < 0) {
         cleanup();
-        throw std::runtime_error("Akis bilgisi okunamadi: " + avErrToString(ret));
+        throw std::runtime_error("Failed to read stream info: " + avErrToString(ret));
     }
 
     // 2. Locate best video stream & decoder
@@ -67,7 +67,7 @@ VideoLoader::VideoLoader(const std::string& filepath, int decoder_threads) {
     video_stream_idx_ = av_find_best_stream(fmt_ctx_, AVMEDIA_TYPE_VIDEO, -1, -1, &decoder, 0);
     if (video_stream_idx_ < 0 || decoder == nullptr) {
         cleanup();
-        throw std::runtime_error("Video akisi veya cozucusu bulunamadi: " + filepath);
+        throw std::runtime_error("Video stream or decoder not found: " + filepath);
     }
 
     AVStream* video_stream = fmt_ctx_->streams[video_stream_idx_];
@@ -75,30 +75,30 @@ VideoLoader::VideoLoader(const std::string& filepath, int decoder_threads) {
     codec_ctx_ = avcodec_alloc_context3(decoder);
     if (!codec_ctx_) {
         cleanup();
-        throw std::runtime_error("AVCodecContext ayrilamadi");
+        throw std::runtime_error("Failed to allocate AVCodecContext");
     }
 
     ret = avcodec_parameters_to_context(codec_ctx_, video_stream->codecpar);
     if (ret < 0) {
         cleanup();
-        throw std::runtime_error("Kodek parametreleri kopyalanamadi: " + avErrToString(ret));
+        throw std::runtime_error("Failed to copy codec parameters: " + avErrToString(ret));
     }
 
-    // Paralel batch modunda cekirdek yarisini onlemek icin decoder_threads=1 verilebilir;
-    // tek video modunda 0 (FFmpeg otomatik cok cekirdekli cozme) kullanilir.
+    // In parallel batch mode, decoder_threads=1 avoids thread oversubscription;
+    // in single-video mode, 0 (FFmpeg automatic multi-threaded decoding) is used.
     codec_ctx_->thread_count = (decoder_threads >= 0) ? decoder_threads : 0;
 
     ret = avcodec_open2(codec_ctx_, decoder, nullptr);
     if (ret < 0) {
         cleanup();
-        throw std::runtime_error("Kodek acilamadi: " + avErrToString(ret));
+        throw std::runtime_error("Failed to open codec: " + avErrToString(ret));
     }
 
     av_frame_ = av_frame_alloc();
     av_packet_ = av_packet_alloc();
     if (!av_frame_ || !av_packet_) {
         cleanup();
-        throw std::runtime_error("AVFrame / AVPacket ayrilamadi");
+        throw std::runtime_error("Failed to allocate AVFrame / AVPacket");
     }
 
     // 3. Populate VideoMeta (including exact rational time_base)
@@ -185,7 +185,7 @@ void VideoLoader::extractYPlane(const AVFrame* src, cv::Mat& dst_y) {
             SWS_BILINEAR, nullptr, nullptr, nullptr
         );
         if (!sws_ctx_) {
-            throw std::runtime_error("SwsContext olusturulamadi (piksel formati desteklenmiyor)");
+            throw std::runtime_error("Failed to create SwsContext (unsupported pixel format)");
         }
         sws_src_pix_fmt_ = src->format;
     }
@@ -232,7 +232,7 @@ bool VideoLoader::nextFrame(FramePacket& out_packet) {
         }
 
         if (ret != AVERROR(EAGAIN)) {
-            throw std::runtime_error("Kare cozme hatasi: " + avErrToString(ret));
+            throw std::runtime_error("Frame decoding error: " + avErrToString(ret));
         }
 
         // Step 2: Decoder needs more input (ret == AVERROR(EAGAIN))
@@ -250,7 +250,7 @@ bool VideoLoader::nextFrame(FramePacket& out_packet) {
                 break;
             }
             if (read_ret < 0) {
-                throw std::runtime_error("Paket okuma (I/O) hatasi: " + avErrToString(read_ret));
+                throw std::runtime_error("Packet read (I/O) error: " + avErrToString(read_ret));
             }
 
             if (av_packet_->stream_index == video_stream_idx_) {
@@ -278,7 +278,7 @@ bool VideoLoader::nextFrame(FramePacket& out_packet) {
             } else {
                 av_packet_unref(av_packet_);
                 has_pending_packet_ = false;
-                throw std::runtime_error("Paket gonderme hatasi: " + avErrToString(send_ret));
+                throw std::runtime_error("Packet send error: " + avErrToString(send_ret));
             }
         } else if (eof_reached_) {
             int flush_ret = avcodec_send_packet(codec_ctx_, nullptr);
@@ -287,7 +287,7 @@ bool VideoLoader::nextFrame(FramePacket& out_packet) {
             } else if (flush_ret == AVERROR(EAGAIN)) {
                 // Drain buffered frames first, then retry sending flush packet
             } else {
-                throw std::runtime_error("Decoder EOF flush hatasi: " + avErrToString(flush_ret));
+                throw std::runtime_error("Decoder EOF flush error: " + avErrToString(flush_ret));
             }
         }
     }

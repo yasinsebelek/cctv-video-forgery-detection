@@ -11,7 +11,7 @@
 
 namespace forgery {
 
-// Tek bir video uzerinde 7 adli bilisim modulunun birlesik calistirma sonucu
+// Combined execution result of the 7 forensic modules on a single video
 struct VideoRunResult {
     bool ok = false;
     std::string error_msg;
@@ -26,18 +26,18 @@ struct VideoRunResult {
     std::vector<std::pair<std::string, double>> features;
 };
 
-// 7 modulu tek gecisli streaming dongusunde calistiran analiz hatti (Pipeline)
+// Analysis pipeline running all 7 modules in a single-pass streaming loop
 class AnalysisPipeline {
 public:
-    // Her video (veya her paralel thread) icin bagimsiz 7 ozellik modulu olusturur
+    // Creates 7 independent feature modules per video (or per parallel thread)
     static std::vector<std::unique_ptr<IFeatureModule>> createAllModules();
 
-    // Tek bir .mp4 videosunu analiz eder (verbose_report = true ise terminale ozet yazar)
+    // Analyzes a single .mp4 video (prints summary to stdout if verbose_report = true)
     static VideoRunResult analyzeVideo(const std::string& video_path,
                                        bool verbose_report = true,
                                        int decoder_threads = 0);
 
-    // Birden fazla videoyu C++ isci thread havuzuyla paralel olarak analiz eder
+    // Analyzes multiple videos in parallel using a C++ worker thread pool
     static std::vector<VideoRunResult> analyzeBatch(const std::vector<DatasetEntry>& entries,
                                                     int num_threads);
 };

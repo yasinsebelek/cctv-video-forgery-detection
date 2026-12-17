@@ -25,14 +25,14 @@ std::string fmt(double v, int p = 2) {
 }
 
 const char* kBranchLabels[8] = {
-    "Dal 1 [Saf Dondurma: si_longest_strict_sec]",
-    "Dal 2 [Sensor Gurultu Z-Skoru: cn_consec_corr_min_z]",
-    "Dal 3 [Artik Korelasyon Z-Skoru: ra_temp_corr_min_z]",
-    "Dal 4 [Kilitli Sensor + SSIM: cn_std & fs_ssim]",
-    "Dal 5 [Yon Tutarliligi Cokusu: ma_coherence_mean]",
-    "Dal 6 [GOP I-Frame Orani: ta_iframe_diff_ratio]",
-    "Dal 7 [4x4 Bolgesel Dondurma: si_region_struct & contrast]",
-    "Dal 8 [Kismi Donma/Dongu Bilesik: ssim & cn & coh]"
+    "Branch 1 [Pure Freeze: si_longest_strict_sec]",
+    "Branch 2 [Sensor Noise Z-Score: cn_consec_corr_min_z]",
+    "Branch 3 [Residual Corr Z-Score: ra_temp_corr_min_z]",
+    "Branch 4 [Locked Sensor + SSIM: cn_std & fs_ssim]",
+    "Branch 5 [Coherence Collapse: ma_coherence_mean]",
+    "Branch 6 [GOP I-Frame Ratio: ta_iframe_diff_ratio]",
+    "Branch 7 [4x4 Regional Freeze: si_region_struct & contrast]",
+    "Branch 8 [Partial Freeze/Loop Composite: ssim & cn & coh]"
 };
 
 } // namespace
@@ -79,7 +79,7 @@ bool BaselineRuleTree::evalBranch(int idx, const VideoSample& s, std::string* re
             double v = s.getFeature("si_longest_strict_sec", 0.0);
             if (v >= cfg_.d1_strict_static_sec_min) {
                 if (reason_out) {
-                    *reason_out = "Dal 1 [Saf Dondurma]: si_longest_strict_sec=" + fmt(v) +
+                    *reason_out = "Branch 1 [Pure Freeze]: si_longest_strict_sec=" + fmt(v) +
                                   " >= " + fmt(cfg_.d1_strict_static_sec_min);
                 }
                 return true;
@@ -90,7 +90,7 @@ bool BaselineRuleTree::evalBranch(int idx, const VideoSample& s, std::string* re
             double v = s.getFeature("cn_consec_corr_min_z", 0.0);
             if (v >= cfg_.d2_cn_consec_min_z_min) {
                 if (reason_out) {
-                    *reason_out = "Dal 2 [Sensor Gurultu Z]: cn_consec_corr_min_z=" + fmt(v) +
+                    *reason_out = "Branch 2 [Sensor Noise Z]: cn_consec_corr_min_z=" + fmt(v) +
                                   " >= " + fmt(cfg_.d2_cn_consec_min_z_min);
                 }
                 return true;
@@ -101,7 +101,7 @@ bool BaselineRuleTree::evalBranch(int idx, const VideoSample& s, std::string* re
             double v = s.getFeature("ra_temp_corr_min_z", 0.0);
             if (v >= cfg_.d3_ra_temp_min_z_min) {
                 if (reason_out) {
-                    *reason_out = "Dal 3 [Artik Korelasyon Z]: ra_temp_corr_min_z=" + fmt(v) +
+                    *reason_out = "Branch 3 [Residual Corr Z]: ra_temp_corr_min_z=" + fmt(v) +
                                   " >= " + fmt(cfg_.d3_ra_temp_min_z_min);
                 }
                 return true;
@@ -113,7 +113,7 @@ bool BaselineRuleTree::evalBranch(int idx, const VideoSample& s, std::string* re
             double ssim = s.getFeature("fs_ssim_mean", 0.0);
             if (cn_std <= cfg_.d4_cn_consec_std_max && ssim >= cfg_.d4_ssim_mean_min) {
                 if (reason_out) {
-                    *reason_out = "Dal 4 [Kilitli Sensor+SSIM]: cn_std=" + fmt(cn_std, 4) +
+                    *reason_out = "Branch 4 [Locked Sensor+SSIM]: cn_std=" + fmt(cn_std, 4) +
                                   ", ssim=" + fmt(ssim, 5);
                 }
                 return true;
@@ -124,7 +124,7 @@ bool BaselineRuleTree::evalBranch(int idx, const VideoSample& s, std::string* re
             double coh = s.getFeature("ma_coherence_mean", 1.0);
             if (coh <= cfg_.d5_coherence_mean_max) {
                 if (reason_out) {
-                    *reason_out = "Dal 5 [Yon Tutarliligi]: ma_coherence_mean=" + fmt(coh, 4) +
+                    *reason_out = "Branch 5 [Coherence]: ma_coherence_mean=" + fmt(coh, 4) +
                                   " <= " + fmt(cfg_.d5_coherence_mean_max, 3);
                 }
                 return true;
@@ -135,7 +135,7 @@ bool BaselineRuleTree::evalBranch(int idx, const VideoSample& s, std::string* re
             double ifr = s.getFeature("ta_iframe_diff_ratio", 0.0);
             if (ifr >= cfg_.d6_iframe_diff_ratio_min) {
                 if (reason_out) {
-                    *reason_out = "Dal 6 [GOP I-Frame Orani]: ta_iframe_diff_ratio=" + fmt(ifr) +
+                    *reason_out = "Branch 6 [GOP I-Frame Ratio]: ta_iframe_diff_ratio=" + fmt(ifr) +
                                   " >= " + fmt(cfg_.d6_iframe_diff_ratio_min);
                 }
                 return true;
@@ -147,7 +147,7 @@ bool BaselineRuleTree::evalBranch(int idx, const VideoSample& s, std::string* re
             double reg_c = s.getFeature("si_region_static_contrast", 0.0);
             if (reg_s >= cfg_.d7_region_max_struct_min && reg_c >= cfg_.d7_region_contrast_min) {
                 if (reason_out) {
-                    *reason_out = "Dal 7 [Bolgesel Dondurma]: struct=" + fmt(reg_s, 3) +
+                    *reason_out = "Branch 7 [Regional Freeze]: struct=" + fmt(reg_s, 3) +
                                   ", contrast=" + fmt(reg_c, 3);
                 }
                 return true;
@@ -162,7 +162,7 @@ bool BaselineRuleTree::evalBranch(int idx, const VideoSample& s, std::string* re
                 cn >= cfg_.d8_cn_consec_corr_min &&
                 coh <= cfg_.d8_coherence_mean_max) {
                 if (reason_out) {
-                    *reason_out = "Dal 8 [Bilesik Kural]: ssim=" + fmt(ssim, 5) +
+                    *reason_out = "Branch 8 [Composite Rule]: ssim=" + fmt(ssim, 5) +
                                   ", cn=" + fmt(cn, 4) + ", coh=" + fmt(coh, 4);
                 }
                 return true;
@@ -230,12 +230,12 @@ std::vector<BranchAuditRow> BaselineRuleTree::auditBranches(
 
 void BaselineRuleTree::printBranchAudit(std::ostream& os,
                                         const std::vector<BranchAuditRow>& rows) {
-    os << "\n=== DAL BAZLI HATA OTOPSISI (NEDEN YANLIS ALARM VERDI?) ===\n";
+    os << "\n=== PER-BRANCH ERROR AUDIT (WHY FALSE ALARMS OCCURRED) ===\n";
     os << std::left
-       << std::setw(58) << "Dal Adi"
-       << std::setw(14) << "Gercek FP"
-       << std::setw(14) << "Sahte TP"
-       << "Tekil TP\n";
+       << std::setw(58) << "Branch Name"
+       << std::setw(14) << "Auth FP"
+       << std::setw(14) << "Forged TP"
+       << "Unique TP\n";
     os << std::string(96, '-') << "\n";
 
     for (const auto& r : rows) {

@@ -61,28 +61,28 @@ def _parse_roi_arg(roi_str: Optional[str]) -> Optional[Tuple[int, int, int, int]
         return None
     parts = [p.strip() for p in roi_str.split(",")]
     if len(parts) != 4:
-        raise ValueError("--roi parametresi 'x,y,w,h' biçiminde 4 tam sayı olmalıdır (örn: --roi 200,150,180,220).")
+        raise ValueError("--roi must be 4 integers in 'x,y,w,h' format (e.g., --roi 200,150,180,220).")
     try:
         x, y, w, h = (int(p) for p in parts)
     except ValueError as exc:
-        raise ValueError("--roi değerleri tam sayı olmalıdır (örn: --roi 200,150,180,220).") from exc
+        raise ValueError("--roi values must be integers (e.g., --roi 200,150,180,220).") from exc
     if w <= 0 or h <= 0:
-        raise ValueError("--roi genişlik (w) ve yükseklik (h) pozitif olmalıdır.")
+        raise ValueError("--roi width (w) and height (h) must be positive.")
     return (x, y, w, h)
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Faz 2: CCTV Video Manipülasyonu Pipeline",
+        description="Phase 2: CCTV Video Manipulation Pipeline",
         epilog=(
-            "Örnekler:\n"
-            "  python 02-Video-Manipulation/main.py                                        # Tüm videolar, 3 yöntem (bitmişleri atlar)\n"
-            "  python 02-Video-Manipulation/main.py video-1 video-12                       # Seçili video(lar), 3 yöntem\n"
-            "  python 02-Video-Manipulation/main.py video-1 --method loop                  # Sadece döngü (loop | freeze | region)\n"
+            "Examples:\n"
+            "  python 02-Video-Manipulation/main.py                                        # All videos, all 3 methods (skips completed ones)\n"
+            "  python 02-Video-Manipulation/main.py video-1 video-12                       # Selected video(s), all 3 methods\n"
+            "  python 02-Video-Manipulation/main.py video-1 --method loop                  # Looping only (loop | freeze | region)\n"
             "  python 02-Video-Manipulation/main.py video-1 --method freeze --variant full_pure partial_noisy\n"
             "  python 02-Video-Manipulation/main.py video-1 --method region --roi 200,140,180,220\n"
             "  python 02-Video-Manipulation/main.py video-16 --method freeze --start 15 --end 30 --noise 2.5\n"
-            "  python 02-Video-Manipulation/main.py video-1 --force                        # Zorla yeniden üret\n"
+            "  python 02-Video-Manipulation/main.py video-1 --force                        # Force regeneration\n"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -90,13 +90,13 @@ def parse_args() -> argparse.Namespace:
         "videos",
         nargs="*",
         metavar="VIDEO",
-        help="İşlenecek video adları (örn: video-1). Boş bırakılırsa Faz 1'deki tüm hazır videolar işlenir.",
+        help="Video names to process (e.g., video-1). If omitted, all Phase 1 prepared videos are processed.",
     )
     parser.add_argument(
         "--method",
         default="all",
         choices=("all", "loop", "freeze", "region", *IMPLEMENTED_METHODS),
-        help="Manipülasyon yöntemi: loop | freeze | region | all (varsayılan: all).",
+        help="Manipulation method: loop | freeze | region | all (default: all).",
     )
     parser.add_argument(
         "--variant",
@@ -104,32 +104,32 @@ def parse_args() -> argparse.Namespace:
         choices=ALL_VARIANTS,
         default=None,
         help=(
-            "Opsiyonel varyasyon filtresi (boşsa 4 varyasyonun tamamı üretilir).\n"
+            "Optional variant filter (if omitted, all 4 variants are generated).\n"
             f"  loop   : {', '.join(LOOPING_VARIANTS)}\n"
             f"  freeze : {', '.join(FREEZING_VARIANTS)}\n"
             f"  region : {', '.join(REGION_VARIANTS)}"
         ),
     )
-    parser.add_argument("--start", type=float, default=None, help="Kısmi mod için manuel başlangıç (sn).")
-    parser.add_argument("--end", type=float, default=None, help="Kısmi mod için manuel bitiş (sn).")
+    parser.add_argument("--start", type=float, default=None, help="Manual start time (sec) for partial mode.")
+    parser.add_argument("--end", type=float, default=None, help="Manual end time (sec) for partial mode.")
     parser.add_argument(
         "--roi",
         type=str,
         default=None,
         metavar="X,Y,W,H",
-        help="region yöntemi için manuel bölge (örn: 200,140,180,220). Boşsa otomatik seçilir.",
+        help="Manual ROI for the region method (e.g., 200,140,180,220). Auto-selected if omitted.",
     )
     parser.add_argument(
         "--noise",
         type=float,
         default=None,
         metavar="SIGMA",
-        help="noisy varyasyonlar için manuel gürültü şiddeti (örn: 2.5). Boşsa kameradan otomatik ölçülür.",
+        help="Manual noise sigma for noisy variants (e.g., 2.5). Auto-estimated from the camera if omitted.",
     )
     parser.add_argument(
         "--force",
         action="store_true",
-        help="Zaten düzgün işlenmiş yöntem/varyasyonları da zorla yeniden üret.",
+        help="Force regeneration even for methods/variants already completed.",
     )
     return parser.parse_args()
 
@@ -160,12 +160,12 @@ def _resolve_method_plan(
                 plan.append((m, matched))
             elif method != "all":
                 raise ValueError(
-                    f"'{m}' yöntemi için geçerli varyasyon seçilmedi. "
-                    f"Geçerli seçenekler: {', '.join(allowed)}"
+                    f"No valid variant selected for method '{m}'. "
+                    f"Valid options: {', '.join(allowed)}"
                 )
 
     if not plan:
-        raise ValueError("Seçilen yöntem ve varyasyon kombinasyonu boş sonuç üretti.")
+        raise ValueError("Selected method and variant combination produced no tasks.")
     return plan
 
 
@@ -179,7 +179,7 @@ def _check_phase2_method_complete(
     videos_dir = Path(output_dir) / stem / VIDEOS_SUBDIR / method_name
     meta_dir = Path(output_dir) / stem / METADATA_SUBDIR / method_name
     if not videos_dir.is_dir() or not meta_dir.is_dir():
-        return False, "yöntem çıktı klasörü yok"
+        return False, "method output directory missing"
 
     prefix = METHOD_FILE_PREFIX[method_name]
     required_method_files = [meta_dir / f"{stem}_{method_name}_timeline.png"]
@@ -189,15 +189,15 @@ def _check_phase2_method_complete(
 
     for req in required_method_files:
         if not req.is_file() or req.stat().st_size == 0:
-            return False, f"eksik veya boş dosya: {req.name}"
+            return False, f"missing or empty file: {req.name}"
 
     for variant in requested_variants:
         mp4_path = videos_dir / f"{stem}_{prefix}_{variant}{OUTPUT_VIDEO_EXTENSION}"
         gt_path = meta_dir / f"{stem}_{prefix}_{variant}_gt.json"
         if not mp4_path.is_file() or mp4_path.stat().st_size == 0:
-            return False, f"eksik veya boş video: {mp4_path.name}"
+            return False, f"missing or empty video: {mp4_path.name}"
         if not gt_path.is_file() or gt_path.stat().st_size == 0:
-            return False, f"eksik veya boş GT JSON: {gt_path.name}"
+            return False, f"missing or empty GT JSON: {gt_path.name}"
         try:
             gt = load_json(gt_path)
             if (
@@ -206,11 +206,11 @@ def _check_phase2_method_complete(
                 or gt.get("variant") != variant
                 or int(gt.get("total_frames") or 0) <= 0
             ):
-                return False, f"geçersiz GT JSON: {gt_path.name}"
+                return False, f"invalid GT JSON: {gt_path.name}"
         except Exception:
-            return False, f"bozuk GT JSON: {gt_path.name}"
+            return False, f"corrupted GT JSON: {gt_path.name}"
 
-    return True, "tüm varyasyonlar ve ek çıktılar eksiksiz"
+    return True, "all variants and auxiliary outputs complete"
 
 
 def run_pipeline(
@@ -267,7 +267,7 @@ def run_pipeline(
                 is_complete, reason = _check_phase2_method_complete(output_dir, stem, method_name, method_variants)
                 if is_complete:
                     logger.warning(
-                        "[%s / %s] Zaten düzgün işlenmiş (%d/%d varyasyon tam), atlanıyor (yeniden işlemek için --force kullanın).",
+                        "[%s / %s] Already processed cleanly (%d/%d variants complete), skipping (use --force to regenerate).",
                         stem,
                         method_name,
                         len(method_variants),
@@ -285,7 +285,7 @@ def run_pipeline(
                     Path(output_dir) / stem / METADATA_SUBDIR / method_name
                 ).is_dir():
                     logger.info(
-                        "[%s / %s] Yarım kalmış veya eksik çıktı tespit edildi (%s); yeniden işleniyor.",
+                        "[%s / %s] Incomplete or missing output detected (%s); regenerating.",
                         stem,
                         method_name,
                         reason,
@@ -332,7 +332,7 @@ def run_pipeline(
                     res["status"] = "completed"
                     video_entry["methods"][method_name] = res
                 except Exception as exc:
-                    logger.exception("Manipülasyon başarısız [%s / %s]: %s", stem, method_name, exc)
+                    logger.exception("Manipulation failed [%s / %s]: %s", stem, method_name, exc)
                     video_entry["methods"][method_name] = {"status": "failed", "error": str(exc)}
                     video_ok = False
             shared_ctx.clear()
@@ -377,7 +377,7 @@ def main() -> None:
     _configure_logging()
 
     if (args.start is None) != (args.end is None):
-        logger.error("--start ve --end parametreleri birlikte verilmelidir.")
+        logger.error("--start and --end parameters must be provided together.")
         sys.exit(1)
 
     try:

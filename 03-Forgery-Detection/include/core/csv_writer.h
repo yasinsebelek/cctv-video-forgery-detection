@@ -9,27 +9,27 @@
 
 namespace forgery {
 
-// Analiz sonuclarini tek noktadan standart CSV formatinda diske yazan yardimci sinif
+// Utility class that writes analysis results to disk in a unified standard CSV format
 class CsvWriter {
 public:
-    // Tek bir videonun ozelliklerini CSV'ye yazar (append_mode = true ise sona ekler)
+    // Writes features of a single video to CSV (appends to end if append_mode = true)
     static void writeSingle(const std::string& out_csv,
                             bool append_mode,
                             const DatasetEntry& entry,
                             const VideoRunResult& result);
 
-    // Toplu analiz sonuclarini deterministik sirada tek bir CSV'ye yazar; basarili satir sayisini dondurur
+    // Writes batch analysis results in deterministic order to a single CSV; returns number of successful rows
     static size_t writeBatch(const std::string& out_csv,
                              bool append_mode,
                              const std::vector<DatasetEntry>& entries,
                              const std::vector<VideoRunResult>& results);
 
-    // Her video grubunu (video-1, video-2, ...) kendi ayri CSV dosyasina (<cameras_dir>/<group>.csv) yazar
+    // Writes each video group (video-1, video-2, ...) to its own CSV file (<cameras_dir>/<group>.csv)
     static size_t writePerCamera(const std::string& cameras_dir,
                                  const std::vector<DatasetEntry>& entries,
                                  const std::vector<VideoRunResult>& results);
 
-    // <cameras_dir> altindaki tum kamera CSV'lerini dogal sirayla tek bir ana CSV'de (<master_csv>) birlestirir
+    // Merges all per-camera CSVs under <cameras_dir> in natural order into a single master CSV (<master_csv>)
     static size_t mergeCameraCsvs(const std::string& cameras_dir,
                                   const std::string& master_csv);
 };

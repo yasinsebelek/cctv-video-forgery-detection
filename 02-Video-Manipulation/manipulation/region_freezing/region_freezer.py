@@ -548,7 +548,7 @@ class RegionFreezer:
 
         for variant in variants:
             if variant not in REGION_VARIANTS:
-                raise ValueError(f"Geçersiz varyasyon '{variant}'. Seçenekler: {', '.join(REGION_VARIANTS)}")
+                raise ValueError(f"Invalid variant '{variant}'. Options: {', '.join(REGION_VARIANTS)}")
             rep, captured = self._synthesize_variant(
                 video_path=video_path,
                 frozen_frame=frozen_frame,

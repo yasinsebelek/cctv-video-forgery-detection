@@ -11,9 +11,9 @@ namespace decision {
 namespace {
 
 enum class BoundType {
-    UnitUpper, // [0, 1] ust sinirli
-    PosLower,  // >= 0 alt sinirli
-    PosUpper   // >= 0 ustten sinirsiz
+    UnitUpper, // Upper-bounded in [0, 1]
+    PosLower,  // Lower-bounded >= 0
+    PosUpper   // Unbounded above >= 0
 };
 
 double computeThreshold(const std::vector<double>& vals,
@@ -59,7 +59,7 @@ void LocoAdaptiveTree::fit(const std::vector<VideoSample>& train_samples) {
         if (s.isAuthentic()) auth.push_back(s);
     }
     if (auth.empty()) {
-        throw std::runtime_error("LocoAdaptiveTree::fit icinde gercek (authentic) ornek yok!");
+        throw std::runtime_error("No authentic samples available in LocoAdaptiveTree::fit!");
     }
 
     cfg_ = LocoTreeConfig{};
@@ -91,49 +91,49 @@ Prediction LocoAdaptiveTree::predict(const VideoSample& s) const {
     const double ncc = s.getFeature("fs_ncc_mean", 0.0);
     if (ncc > cfg_.d1_fs_ncc_mean_min) {
         pr.triggered_rules.push_back(
-            "Dal 1 [NCC]: " + fmt(ncc, 6) + " > " + fmt(cfg_.d1_fs_ncc_mean_min, 6));
+            "Branch 1 [NCC]: " + fmt(ncc, 6) + " > " + fmt(cfg_.d1_fs_ncc_mean_min, 6));
     }
 
     const double near_dup = s.getFeature("fs_near_dup_ratio", 0.0);
     if (near_dup > cfg_.d2_fs_near_dup_ratio_min) {
         pr.triggered_rules.push_back(
-            "Dal 2 [YakinKopya]: " + fmt(near_dup, 4) + " > " + fmt(cfg_.d2_fs_near_dup_ratio_min, 4));
+            "Branch 2 [NearDup]: " + fmt(near_dup, 4) + " > " + fmt(cfg_.d2_fs_near_dup_ratio_min, 4));
     }
 
     const double coh_std = s.getFeature("ma_coherence_std", 1.0);
     if (coh_std < cfg_.d3_ma_coherence_std_max) {
         pr.triggered_rules.push_back(
-            "Dal 3 [YonStd]: " + fmt(coh_std, 4) + " < " + fmt(cfg_.d3_ma_coherence_std_max, 4));
+            "Branch 3 [CohStd]: " + fmt(coh_std, 4) + " < " + fmt(cfg_.d3_ma_coherence_std_max, 4));
     }
 
     const double coh_mean = s.getFeature("ma_coherence_mean", 1.0);
     if (coh_mean < cfg_.d4_ma_coherence_mean_max) {
         pr.triggered_rules.push_back(
-            "Dal 4 [YonOrt]: " + fmt(coh_mean, 4) + " < " + fmt(cfg_.d4_ma_coherence_mean_max, 4));
+            "Branch 4 [CohMean]: " + fmt(coh_mean, 4) + " < " + fmt(cfg_.d4_ma_coherence_mean_max, 4));
     }
 
     const double va1 = s.getFeature("va_temp_lag1_mean", 100.0);
     if (va1 < cfg_.d5_va_temp_lag1_mean_max) {
         pr.triggered_rules.push_back(
-            "Dal 5 [Variogram1]: " + fmt(va1, 4) + " < " + fmt(cfg_.d5_va_temp_lag1_mean_max, 4));
+            "Branch 5 [Variogram1]: " + fmt(va1, 4) + " < " + fmt(cfg_.d5_va_temp_lag1_mean_max, 4));
     }
 
     const double strict_sec = s.getFeature("si_longest_strict_sec", 0.0);
     if (strict_sec > cfg_.d6_si_longest_strict_sec_min) {
         pr.triggered_rules.push_back(
-            "Dal 6 [SafDonma]: " + fmt(strict_sec, 2) + "s > " + fmt(cfg_.d6_si_longest_strict_sec_min, 2) + "s");
+            "Branch 6 [PureFreeze]: " + fmt(strict_sec, 2) + "s > " + fmt(cfg_.d6_si_longest_strict_sec_min, 2) + "s");
     }
 
     const double struct_ratio = s.getFeature("si_longest_struct_ratio", 0.0);
     if (struct_ratio > cfg_.d7_si_longest_struct_ratio_min) {
         pr.triggered_rules.push_back(
-            "Dal 7 [YapisalDonma]: " + fmt(struct_ratio, 4) + " > " + fmt(cfg_.d7_si_longest_struct_ratio_min, 4));
+            "Branch 7 [StructFreeze]: " + fmt(struct_ratio, 4) + " > " + fmt(cfg_.d7_si_longest_struct_ratio_min, 4));
     }
 
     const double cn_std = s.getFeature("cn_consec_corr_std", 1.0);
     if (cn_std < cfg_.d8_cn_consec_corr_std_max) {
         pr.triggered_rules.push_back(
-            "Dal 8 [SensorStd]: " + fmt(cn_std, 5) + " < " + fmt(cfg_.d8_cn_consec_corr_std_max, 5));
+            "Branch 8 [SensorStd]: " + fmt(cn_std, 5) + " < " + fmt(cfg_.d8_cn_consec_corr_std_max, 5));
     }
 
     pr.is_forged = !pr.triggered_rules.empty();

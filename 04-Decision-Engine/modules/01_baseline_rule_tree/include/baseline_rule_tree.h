@@ -8,7 +8,7 @@
 
 namespace decision {
 
-// Ilk deney (Baseline) 8 dalli karar agaci esik parametreleri
+// Threshold parameters for the Baseline 8-branch rule tree
 struct BaselineConfig {
     double d1_strict_static_sec_min = 2.00;
     double d2_cn_consec_min_z_min = 8.57;
@@ -23,11 +23,11 @@ struct BaselineConfig {
     double d8_cn_consec_corr_min = 0.982;
     double d8_coherence_mean_max = 0.245;
 
-    // Yapilandirma dosyasindan esikleri okur
+    // Loads thresholds from a configuration file
     static BaselineConfig loadFromFile(const std::string& filepath);
 };
 
-// Her bir dalin tek basina kac gercek videoda FP, kac sahte videoda TP urettigini tutar
+// Tracks how many authentic FP and forged TP each branch triggers individually
 struct BranchAuditRow {
     int branch_id = 0;
     std::string branch_name;
@@ -38,7 +38,7 @@ struct BranchAuditRow {
     int unique_forg_tp = 0;
 };
 
-// MODUL 01: Ilk yaptigimiz 8-dalli elle kalibre karar agaci (Baseline)
+// MODULE 01: Initial 8-branch manually calibrated rule tree (Baseline)
 class BaselineRuleTree : public IClassifierModel {
 public:
     static constexpr int kBranchCount = 8;
@@ -47,16 +47,16 @@ public:
 
     std::string name() const override { return "01_baseline_rule_tree"; }
 
-    // Sabit elle kalibre esikli model oldugu icin fit() isleminde esikler degismez
+    // Fixed manually calibrated thresholds; fit() is a no-op
     void fit(const std::vector<VideoSample>& /*train_samples*/) override {}
 
-    // 8 daldan en az biri tetiklenirse SAHTE, hicbiri tetiklenmezse GERCEK dondurur
+    // Returns FORGED if at least one of the 8 branches triggers, otherwise AUTHENTIC
     Prediction predict(const VideoSample& sample) const override;
 
-    // Dal bazli hata otopsisi: hangi dalin kac FP ve TP urettigini tek tek hesaplar
+    // Per-branch error audit: computes FP and TP counts produced by each branch individually
     std::vector<BranchAuditRow> auditBranches(const std::vector<VideoSample>& samples) const;
 
-    // Dal otopsi tablosunu terminale yazdirir ve CSV olarak kaydeder
+    // Prints the branch audit table to stdout/stream and exports it to CSV
     static void printBranchAudit(std::ostream& os, const std::vector<BranchAuditRow>& rows);
     static bool saveBranchAuditCsv(const std::string& filepath,
                                    const std::vector<BranchAuditRow>& rows);
